@@ -1,8 +1,10 @@
 #include "subprocess.hpp"
 #include <array>
+#include <csignal>
 #include <ostream>
 #include <string>
 
+#include <fcntl.h>
 #include <qlogging.h>
 #include <qloggingcategory.h>
 #include <qstring.h>
@@ -18,17 +20,79 @@
 #include "conversation.hpp"
 #include "ipc.hpp"
 
+namespace {
+
+// Reset handlers the shell installed, such as its crash handler, as exec would.
+void resetSignalHandlers() {
+	// NOLINTBEGIN (misc-include-cleaner)
+	for (auto sig = 1; sig < NSIG; sig++) {
+		struct sigaction action {};
+		if (sigaction(sig, nullptr, &action) == -1) continue;
+		if (action.sa_handler != SIG_DFL && action.sa_handler != SIG_IGN) signal(sig, SIG_DFL);
+	}
+	// NOLINTEND (misc-include-cleaner)
+}
+
+#ifdef __FreeBSD__
+void onLifelineClosed(int /*sig*/) { _exit(1); }
+#endif
+
+// The kernel signals an O_ASYNC pipe reader when the last writer closes (Linux pipe_release,
+// FreeBSD pipeclose). Unlike a parent death signal, this also fires on the crash handler's
+// in-place relaunch, as exec closes the shell's copy.
+bool armLifeline(int fd) {
+	// NOLINTBEGIN (misc-include-cleaner)
+	if (fcntl(fd, F_SETOWN, getpid()) == -1) return false;
+
+#ifdef __FreeBSD__
+	// No F_SETSIG, and SIGIO is ignored by default.
+	struct sigaction action {};
+	action.sa_handler = &onLifelineClosed;
+	sigemptyset(&action.sa_mask);
+	if (sigaction(SIGIO, &action, nullptr) == -1) return false;
+
+	sigset_t mask {};
+	sigemptyset(&mask);
+	sigaddset(&mask, SIGIO);
+	if (sigprocmask(SIG_UNBLOCK, &mask, nullptr) == -1) return false;
+#else
+	// A pam module cannot catch, block or ignore SIGKILL.
+	if (fcntl(fd, F_SETSIG, SIGKILL) == -1) return false;
+#endif
+
+	auto flags = fcntl(fd, F_GETFL);
+	if (flags == -1) return false;
+	return fcntl(fd, F_SETFL, flags | O_ASYNC) != -1;
+	// NOLINTEND (misc-include-cleaner)
+}
+
+} // namespace
+
 pid_t PamConversation::createSubprocess(
     PamIpcPipes* pipes,
+    int* lifelineFd,
     const QString& configDir,
     const QString& config,
     const QString& user
 ) {
-	auto toSubprocess = std::array<int, 2>();
-	auto fromSubprocess = std::array<int, 2>();
+	auto toSubprocess = std::array<int, 2> {-1, -1};
+	auto fromSubprocess = std::array<int, 2> {-1, -1};
+	auto lifeline = std::array<int, 2> {-1, -1};
 
-	if (pipe(toSubprocess.data()) == -1 || pipe(fromSubprocess.data()) == -1) {
+	auto closePipes = [&] {
+		for (const auto* fds: {&toSubprocess, &fromSubprocess, &lifeline}) {
+			for (auto fd: *fds) {
+				if (fd != -1) close(fd);
+			}
+		}
+	};
+
+	// CLOEXEC so exec drops the shell's end. Forks that never exec keep a copy until they exit.
+	if (pipe(toSubprocess.data()) == -1 || pipe(fromSubprocess.data()) == -1
+	    || pipe2(lifeline.data(), O_CLOEXEC) == -1)
+	{
 		qCDebug(logPam) << "Failed to create pipes for subprocess.";
+		closePipes();
 		return 0;
 	}
 
@@ -41,11 +105,7 @@ pid_t PamConversation::createSubprocess(
 
 	if (pid < 0) {
 		qCDebug(logPam) << "Failed to fork for subprocess.";
-
-		close(toSubprocess[0]);
-		close(toSubprocess[1]);
-		close(fromSubprocess[0]);
-		close(fromSubprocess[1]);
+		closePipes();
 
 		free(configDirF); // NOLINT
 		free(configF);    // NOLINT
@@ -53,6 +113,12 @@ pid_t PamConversation::createSubprocess(
 
 		return 0;
 	} else if (pid == 0) {
+		resetSignalHandlers();
+
+		// Armed before our write end closes, so an already dead shell still triggers it.
+		if (!armLifeline(lifeline[0])) _exit(1);
+		close(lifeline[1]); // close w
+
 		close(toSubprocess[1]);   // close w
 		close(fromSubprocess[0]); // close r
 
@@ -71,9 +137,11 @@ pid_t PamConversation::createSubprocess(
 	} else {
 		close(toSubprocess[0]);   // close r
 		close(fromSubprocess[1]); // close w
+		close(lifeline[0]);       // close r
 
 		pipes->fdIn = fromSubprocess[0];
 		pipes->fdOut = toSubprocess[1];
+		*lifelineFd = lifeline[1];
 
 		free(configDirF); // NOLINT
 		free(configF);    // NOLINT
