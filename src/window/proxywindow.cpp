@@ -4,16 +4,19 @@
 #include <functional>
 #include <utility>
 
+#include <private/qquickitem_p.h>
 #include <private/qquickwindow_p.h>
 #include <qcontainerfwd.h>
 #include <qcoreevent.h>
 #include <qevent.h>
 #include <qguiapplication.h>
+#include <qlist.h>
 #include <qlogging.h>
 #include <qmetaobject.h>
 #include <qnamespace.h>
 #include <qobject.h>
 #include <qpoint.h>
+#include <qpointer.h>
 #include <qqmlcontext.h>
 #include <qqmlengine.h>
 #include <qqmlinfo.h>
@@ -25,6 +28,7 @@
 #include <qsurfaceformat.h>
 #include <qtenvironmentvariables.h>
 #include <qtmetamacros.h>
+#include <qtversionchecks.h>
 #include <qtypes.h>
 #include <qvariant.h>
 #include <qwindow.h>
@@ -171,6 +175,29 @@ void ProxyWindowBase::createWindow() {
 	emit this->windowConnected();
 }
 
+#if QT_VERSION < QT_VERSION_CHECK(6, 12, 2)
+namespace {
+
+// QTBUG-152100: a ShaderEffectSource given its sourceItem before it has a window leaks a
+// window ref on that item, which later derefs the window after it is deleted.
+void releaseWindowReferences(QQuickItem* item, QQuickWindow* window) {
+	// derefWindow emits windowChanged, and a handler may delete this item or its children.
+	const QPointer<QQuickItem> guard(item);
+	auto* d = QQuickItemPrivate::get(item);
+	while (guard && d->window == window && d->windowRefCount > 0) d->derefWindow();
+	if (!guard) return;
+
+	auto children = QList<QPointer<QQuickItem>>();
+	for (auto* child: d->childItems) children.append(child);
+
+	for (const auto& child: children) {
+		if (child) releaseWindowReferences(child, window);
+	}
+}
+
+} // namespace
+#endif
+
 void ProxyWindowBase::deleteWindow(bool keepItemOwnership) {
 	if (this->window != nullptr) emit this->windowDestroyed();
 	if (auto* window = this->disownWindow(keepItemOwnership)) window->deleteLater();
@@ -189,6 +216,16 @@ ProxiedWindow* ProxyWindowBase::disownWindow(bool keepItemOwnership) {
 	this->window = nullptr;
 	// The window outlives this proxy until it is deleted or connectWindow() adopts it.
 	window->setProxy(nullptr);
+
+#if QT_VERSION < QT_VERSION_CHECK(6, 12, 2)
+	// The detached tree never returns to this window, which a reload may free right away.
+	if (!keepItemOwnership) {
+		const auto guard = QPointer<ProxiedWindow>(window);
+		releaseWindowReferences(this->mContentItem, window);
+		if (!guard) return nullptr;
+	}
+#endif
+
 	return window;
 }
 
