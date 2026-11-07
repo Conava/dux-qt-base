@@ -602,12 +602,12 @@ void HyprlandIpc::onEvent(HyprlandIpcEvent* event) {
 
 		if (!ok) return;
 
-		// It happens that Hyprland sends windowtitlev2 events before event
-		// "openwindow" is emitted, so let's preemptively create it
-		auto* toplevel = this->findToplevelByAddress(windowAddress, true);
+		// Unmapped windows can get a title and never get closewindow, so don't create them here.
+		// openwindow carries the title anyway.
+		auto* toplevel = this->findToplevelByAddress(windowAddress, false);
 		if (!toplevel) {
-			qCWarning(logHyprlandIpc) << "Got windowtitlev2 event for client with address"
-			                          << windowAddress << "which was not previously tracked.";
+			qCDebug(logHyprlandIpc) << "Got windowtitlev2 event for client with address" << windowAddress
+			                        << "which was not previously tracked.";
 			return;
 		}
 
