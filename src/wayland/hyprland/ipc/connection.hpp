@@ -9,6 +9,7 @@
 #include <qobject.h>
 #include <qproperty.h>
 #include <qqmlintegration.h>
+#include <qset.h>
 #include <qtimer.h>
 #include <qtmetamacros.h>
 #include <qtypes.h>
@@ -151,6 +152,8 @@ private:
 	bool requestingMonitors = false;
 	bool requestingWorkspaces = false;
 	bool requestingToplevels = false;
+	// The j/clients reply can predate a closewindow already handled, and must not recreate it.
+	QSet<quint64> closedDuringToplevelRequest;
 	bool monitorsRequested = false;
 	// Hyprland 0.57 names workspaces by address in events, older versions by name
 	bool workspaceAddresses = false;
