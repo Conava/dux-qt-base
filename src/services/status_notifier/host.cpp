@@ -59,6 +59,13 @@ StatusNotifierHost::StatusNotifierHost(QObject* parent): QObject(parent) {
 	    &StatusNotifierHost::onWatcherUnregistered
 	);
 
+	QObject::connect(
+	    &this->serviceWatcher,
+	    &QDBusServiceWatcher::serviceOwnerChanged,
+	    this,
+	    &StatusNotifierHost::onWatcherOwnerChanged
+	);
+
 	this->serviceWatcher.addWatchedService("org.kde.StatusNotifierWatcher");
 	this->serviceWatcher.setConnection(bus);
 
@@ -142,6 +149,19 @@ void StatusNotifierHost::onWatcherUnregistered() {
 	}
 
 	this->mItems.clear();
+}
+
+void StatusNotifierHost::onWatcherOwnerChanged(
+    const QString& /*unused*/,
+    const QString& oldOwner,
+    const QString& newOwner
+) {
+	if (oldOwner.isEmpty() || newOwner.isEmpty() || oldOwner == newOwner) return;
+
+	// A queued name request hands the watcher over with no unregister or register in between.
+	qCDebug(logStatusNotifierHost) << "StatusNotifierWatcher changed owner, refreshing items";
+	this->onWatcherUnregistered();
+	this->onWatcherRegistered();
 }
 
 void StatusNotifierHost::onItemRegistered(const QString& item) {
