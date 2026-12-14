@@ -32,9 +32,10 @@ Installs the shared library, C header and `dux-qt-base.pc`. QML modules are
 built into the library. There is no separate QML install, desktop entry, icon
 or `qs` symlink. The internal CMake target is named `quickshell`.
 
-jemalloc and the crash handler are disabled by default. The app handles UI
-supervision and crash reporting. Set `-DBUILD_EXECUTABLE=ON` to also build a
-standalone executable named `dux-qt-base`.
+jemalloc is disabled by default. The crash handler is on by default on Linux
+and needs `cpptrace`; `-DCRASH_HANDLER=OFF` builds without it. Set
+`-DBUILD_EXECUTABLE=ON` to also build a standalone executable named
+`dux-qt-base`.
 
 ## Use
 

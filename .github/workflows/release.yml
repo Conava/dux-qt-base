@@ -96,7 +96,7 @@ jobs:
           pacman -Syu --noconfirm --needed \
             git github-cli zstd cmake ninja pkgconf \
             qt6-base qt6-declarative qt6-wayland qt6-shadertools \
-            spirv-tools cli11 vulkan-headers \
+            spirv-tools cli11 cpptrace vulkan-headers \
             wayland wayland-protocols libdrm libglvnd mesa libxcb libxkbcommon \
             libpipewire pam polkit glib2
 
@@ -114,7 +114,6 @@ jobs:
             -DCMAKE_INSTALL_PREFIX=/usr \
             -DCMAKE_INSTALL_LIBDIR=lib \
             -DDISTRIBUTOR="AUR (dux-qt-base-bin)" \
-            -DCRASH_HANDLER=OFF \
             -DGIT_REVISION="$TAG"
           cmake --build build
           DESTDIR="$PWD/dest" cmake --install build

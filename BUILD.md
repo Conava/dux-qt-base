@@ -39,8 +39,11 @@ cmake asks `git rev-parse HEAD`.
 Set `-DCMAKE_INSTALL_LIBDIR` explicitly (`lib`, `lib64`, or the multiarch
 triplet dir); the `.pc` file is generated from it.
 
-The upstream `USE_JEMALLOC` and `CRASH_HANDLER` options default to `OFF` and no
-packaging enables them. `BUILD_EXECUTABLE` is a dev-only option, keep it off.
+`CRASH_HANDLER` is on by default on Linux and needs `cpptrace`. Package it
+with the crash handler wherever the distribution has cpptrace, and pass
+`-DCRASH_HANDLER=OFF` where it does not. The upstream `USE_JEMALLOC` option
+defaults to `OFF` and no packaging enables it. `BUILD_EXECUTABLE` is a
+dev-only option, keep it off.
 
 ## Releasing
 The version lives only in `project(... VERSION ...)` in `CMakeLists.txt`. Bump
@@ -66,6 +69,16 @@ At least Qt 6.8 is required. `qt6svg` is recommended at runtime, otherwise svg
 images and icons will not load.
 
 All features are enabled by default and some have their own dependencies.
+
+### Crash Handler
+Saves a stack trace and the log when the runtime crashes, and shows a window
+that points to the issue tracker.
+
+To disable: `-DCRASH_HANDLER=OFF`
+
+Dependencies: `cpptrace`, built with libunwind
+(`CPPTRACE_UNWIND_WITH_LIBUNWIND`). `-DVENDOR_CPPTRACE=ON` fetches and builds
+it instead.
 
 ### Unix Sockets
 Unix socket clients and servers for IPC. No additional dependencies.
