@@ -3,6 +3,7 @@
 
 #include <qcontainerfwd.h>
 #include <qcoreapplication.h>
+#include <qdatetime.h>
 #include <qdbusconnection.h>
 #include <qdbusmetatype.h>
 #include <qdbusservicewatcher.h>
@@ -25,7 +26,9 @@ namespace qs::service::notifications {
 // NOLINTNEXTLINE(misc-use-internal-linkage)
 QS_LOGGING_CATEGORY(logNotifications, "quickshell.service.notifications", QtWarningMsg);
 
-NotificationServer::NotificationServer() {
+// Clients keep ids from a previous server with no NotificationClosed for them.
+NotificationServer::NotificationServer()
+    : nextId(static_cast<quint32>(QDateTime::currentSecsSinceEpoch())) {
 	qDBusRegisterMetaType<DBusNotificationImage>();
 
 	new DBusNotificationServer(this);
@@ -188,6 +191,8 @@ uint NotificationServer::Notify(
 	auto old = notification != nullptr;
 
 	if (!notification) {
+		// 0 means no replacement in Notify.
+		if (this->nextId == 0) this->nextId = 1;
 		notification = new Notification(this->nextId++, this);
 		QQmlEngine::setObjectOwnership(notification, QQmlEngine::CppOwnership);
 	}
