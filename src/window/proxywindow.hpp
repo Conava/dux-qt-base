@@ -198,6 +198,8 @@ private slots:
 	void onExposed();
 
 protected:
+	virtual void polishItems();
+
 	bool mVisible = true;
 	QScreen* mScreen = nullptr;
 	QColor mColor = Qt::white;
@@ -239,7 +241,6 @@ protected:
 	);
 
 private:
-	void polishItems();
 	void updateMask();
 };
 

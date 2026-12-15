@@ -9,6 +9,7 @@
 #include <libdrm/drm_fourcc.h>
 #include <private/qquickitem_p.h>
 #include <private/qquickrendercontrol_p.h>
+#include <private/qquicktext_p.h>
 #include <private/qquickwindow_p.h>
 #include <private/qsgrenderer_p.h>
 #include <private/qwaylandabstractdecoration_p.h>
@@ -76,6 +77,8 @@ QS_LOGGING_CATEGORY(logRenderControl, "quickshell.wayland.rendercontrol", QtWarn
 constexpr qsizetype MAX_BUFFERS = 3;
 // Longer than a clock's tick, so its window keeps the buffers it repaints into.
 constexpr auto TRIM_DELAY = std::chrono::seconds(3);
+// Longer than periodic repaints such as a 6 s system monitor, so a visible window keeps its buffers.
+constexpr auto VISIBLE_TRIM_DELAY = std::chrono::seconds(30);
 // Refreshes held frames wait for another window's callback.
 constexpr auto FRAME_SYNC_REFRESHES = 1.5;
 // Refreshes after which a callback is throttled, as for a hidden surface, and not waited for.
@@ -146,6 +149,18 @@ QRegion windowRegion(const QRegion& pixels, qreal scale) {
 	}
 
 	return region;
+}
+
+// QQuickText::setText() returns early on unchanged text, so an empty Text never drops viewport observation.
+void stopEmptyTextViewportObservation(QQuickWindow* window) {
+	for (auto* item = QQuickWindowPrivate::get(window)->dirtyItemList; item;
+	     item = QQuickItemPrivate::get(item)->nextDirtyItem)
+	{
+		if (!item->flags().testFlag(QQuickItem::ItemObservesViewport)) continue;
+		auto* text = qobject_cast<QQuickText*>(item);
+		if (!text || !text->text().isEmpty()) continue;
+		item->setFlag(QQuickItem::ItemObservesViewport, false);
+	}
 }
 
 // QQuickItemPrivate::refWindow() refs children added while its own child loop runs a second time,
@@ -385,7 +400,6 @@ void SurfaceBufferPool::drawn(SurfaceBuffer* buffer, const std::optional<QRegion
 
 WaylandRenderControl::WaylandRenderControl(): pool(this) {
 	this->trimTimer.setSingleShot(true);
-	this->trimTimer.setInterval(TRIM_DELAY);
 
 	// clang-format off
 	QObject::connect(this, &QQuickRenderControl::renderRequested, this, &WaylandRenderControl::onRenderRequested);
@@ -586,7 +600,8 @@ void WaylandRenderControl::onRenderRequested() {
 }
 
 void WaylandRenderControl::onBufferReleased() {
-	this->trimTimer.start();
+	if (!this->window()->isVisible()) this->trimPool();
+	this->scheduleTrim();
 	if (std::exchange(this->bufferAwaited, false)) this->scheduleFrame();
 }
 
@@ -594,16 +609,25 @@ void WaylandRenderControl::trimBuffers() {
 	// Hidden before the first frame.
 	if (!this->rhi) return;
 	if (this->frameInFlight) {
-		this->trimTimer.start();
+		this->scheduleTrim();
 		return;
 	}
 	// renderFrame() builds the scene again once the window draws.
-	if (this->pixelAttached) {
+	if (this->pixelAttached || !this->window()->isVisible()) {
 		this->releaseScene(itemsOutsideScene(this->window()));
 		return;
 	}
-	if (!this->pool.trim()) return;
+	this->trimPool();
+}
 
+void WaylandRenderControl::scheduleTrim() {
+	const auto keepsBuffers = this->window()->isVisible() && !this->pixelAttached;
+	this->trimTimer.start(keepsBuffers ? VISIBLE_TRIM_DELAY : TRIM_DELAY);
+}
+
+void WaylandRenderControl::trimPool() {
+	if (!this->rhi || this->frameInFlight) return;
+	if (!this->pool.trim()) return;
 	this->renderThread->invoke([this] { this->renderThread->freeReleased(); });
 	this->renderThread->sweepLater();
 }
@@ -632,7 +656,9 @@ bool WaylandRenderControl::eventFilter(QObject* watched, QEvent* event) {
 			qs::core::FrameAnimationDriver::cancelFrame(this->window());
 			// The compositor releases the attached buffer after the unmap; trim it with the rest.
 			this->pool.forget();
-			this->trimTimer.start();
+			// The window stays for reuse; holding its buffers until the trim kept ~100 MB through toggling.
+			this->trimPool();
+			this->trimTimer.start(TRIM_DELAY);
 			break;
 		}
 		// Commit surface state even if renderFrame() finds no damage.
@@ -778,6 +804,7 @@ void WaylandRenderControl::renderFrame() {
 	const auto animating = qs::core::FrameAnimationDriver::frameStarted(window);
 	this->polishItems();
 	this->polishing = false;
+	stopEmptyTextViewportObservation(window);
 	const auto polishNs = timer.nsecsElapsed();
 	if (!window->isExposed()) return;
 	if (this->inputOnly(waylandWindow)) {
@@ -1146,7 +1173,7 @@ void WaylandRenderControl::commitPixel(QtWaylandClient::QWaylandWindow* waylandW
 	// The scene buffers are released like those of a hidden window.
 	if (!this->pixelAttached) {
 		this->pool.forget();
-		this->trimTimer.start();
+		this->trimTimer.start(TRIM_DELAY);
 	}
 
 	auto ref = WlBufferRef(this->pixel->buffer(), this->pixel->size());

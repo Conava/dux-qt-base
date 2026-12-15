@@ -196,6 +196,8 @@ private:
 	static void queueCommitHeldFrames();
 	bool initializeScene();
 	void releaseScene(const QList<QQuickItem*>& outsideItems = {});
+	void trimPool();
+	void scheduleTrim();
 	[[nodiscard]] bool inputOnly(QtWaylandClient::QWaylandWindow* waylandWindow) const;
 	void commitPixel(QtWaylandClient::QWaylandWindow* waylandWindow);
 	void queueFrame();

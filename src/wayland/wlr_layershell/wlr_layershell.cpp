@@ -10,6 +10,7 @@
 #include "../../core/qmlscreen.hpp"
 #include "../../window/panelinterface.hpp"
 #include "../../window/proxywindow.hpp"
+#include "../../window/rendercontrol.hpp"
 #include "surface.hpp"
 
 namespace qs::wayland::layershell {
@@ -105,13 +106,12 @@ void WlrLayershell::connectBridge(LayerSurfaceBridge* bridge) {
 
 void WlrLayershell::onBridgeDestroyed() { this->bridge = nullptr; }
 
-bool WlrLayershell::deleteOnInvisible() const {
-	// Qt windows behave weirdly when geometry is modified and setVisible(false)
-	// is subsequently called in the same frame.
-	// It will attach buffers to the wayland surface unconditionally before
-	// the surface receives a configure event, causing a protocol error.
-	// To remedy this we forcibly disallow window reuse.
-	return true;
+// The stock render loop can attach a buffer to a reused surface before its role is configured.
+bool WlrLayershell::deleteOnInvisible() const { return !qs::window::WindowRenderControl::enabled(); }
+
+void WlrLayershell::polishItems() {
+	this->ProxyWindowBase::polishItems();
+	if (this->bridge) this->bridge->state = this->computeState();
 }
 
 void WlrLayershell::onPolished() {

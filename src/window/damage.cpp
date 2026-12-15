@@ -745,7 +745,9 @@ std::optional<QRegion> WindowDamageTracker::damage() {
 	}
 
 	if (external) return std::nullopt;
-	return this->tracker->damage();
+	auto damage = this->tracker->damage();
+	if (damage) *damage &= QRect(QPoint(), this->window->size());
+	return damage;
 }
 
 void WindowDamageTracker::presented() {

@@ -46,6 +46,8 @@ void WindowRenderControl::setEnabled(bool enabled) {
 	if (ENABLED) qs::core::FrameAnimationDriver::install();
 }
 
+bool WindowRenderControl::enabled() { return ENABLED; }
+
 void WindowRenderControl::setFactory(WindowRenderControl* (*factory)(), bool (*usable)()) {
 	FACTORY = factory;
 	USABLE = usable;

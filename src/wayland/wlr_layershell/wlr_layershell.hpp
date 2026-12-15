@@ -199,6 +199,9 @@ private slots:
 	void updateAutoExclusion();
 	void onBridgeDestroyed();
 
+protected:
+	void polishItems() override;
+
 private:
 	[[nodiscard]] LayerSurfaceState computeState() const;
 

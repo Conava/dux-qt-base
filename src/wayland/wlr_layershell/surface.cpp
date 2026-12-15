@@ -190,6 +190,8 @@ LayerSurface::LayerSurface(LayerShellIntegration* shell, QtWaylandClient::QWayla
 	if (!s.focusOnMap) this->holdKeyboardFocus(true);
 	this->set_keyboard_interactivity(toWaylandKeyboardFocus(this->keyboardFocus()));
 
+	this->committed = s;
+	this->committed.keyboardFocus = this->keyboardFocus();
 	this->bridge->surface = this;
 }
 

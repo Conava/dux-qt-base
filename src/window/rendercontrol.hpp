@@ -13,6 +13,7 @@ class WindowRenderControl: public QQuickRenderControl {
 
 public:
 	static void setEnabled(bool enabled);
+	static bool enabled();
 	static void setFactory(WindowRenderControl* (*factory)(), bool (*usable)());
 	static WindowRenderControl* create();
 
