@@ -6,6 +6,7 @@
 #include <qhash.h>
 #include <qjsengine.h>
 #include <qloggingcategory.h>
+#include <qset.h>
 #include <qvector.h>
 
 #include "logcat.hpp"
@@ -21,7 +22,6 @@ public:
 	void scanDir(const QDir& dir);
 	void scanQmlRoot(const QString& path);
 
-	QVector<QDir> scannedDirs;
 	QVector<QString> scannedFiles;
 	QHash<QString, QByteArray> fileHashes;
 	QHash<QString, QString> fileIntercepts;
@@ -39,6 +39,12 @@ public:
 
 private:
 	QDir rootPath;
+	// QDir::operator== canonicalizes both sides whenever the paths differ, which dominated the scan.
+	QSet<QString> visitedDirPaths;
+	QSet<QString> scannedDirs;
+	QSet<QString> scannedFileSet;
+
+	bool markFileScanned(const QString& path);
 
 	bool scanQmlFile(const QString& path, bool& singleton, bool& internal);
 	bool scanQmlJson(const QString& path);

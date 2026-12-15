@@ -65,11 +65,22 @@ bool QmlScanner::hasFileContentChanged(const QString& path) const {
 	return newHash != it.value();
 }
 
-void QmlScanner::scanDir(const QDir& dir) {
-	if (this->scannedDirs.contains(dir)) return;
-	this->scannedDirs.push_back(dir);
+bool QmlScanner::markFileScanned(const QString& path) {
+	if (this->scannedFileSet.contains(path)) return false;
+	this->scannedFileSet.insert(path);
+	this->scannedFiles.push_back(path);
+	return true;
+}
 
+void QmlScanner::scanDir(const QDir& dir) {
 	const auto& path = dir.path();
+	if (this->visitedDirPaths.contains(path)) return;
+	this->visitedDirPaths.insert(path);
+
+	auto canonical = dir.canonicalPath();
+	if (canonical.isEmpty()) canonical = QDir::cleanPath(dir.absolutePath());
+	if (this->scannedDirs.contains(canonical)) return;
+	this->scannedDirs.insert(canonical);
 
 	qCDebug(logQmlScanner) << "Scanning directory" << path;
 
@@ -148,8 +159,7 @@ void QmlScanner::scanDir(const QDir& dir) {
 }
 
 bool QmlScanner::scanQmlFile(const QString& path, bool& singleton, bool& internal) {
-	if (this->scannedFiles.contains(path)) return false;
-	this->scannedFiles.push_back(path);
+	if (!this->markFileScanned(path)) return false;
 
 	qCDebug(logQmlScanner) << "Scanning qml file" << path;
 
@@ -158,6 +168,10 @@ bool QmlScanner::scanQmlFile(const QString& path, bool& singleton, bool& interna
 		qCWarning(logQmlScanner) << "Failed to open file" << path;
 		return false;
 	}
+
+	// Past the header only directives and source strings matter; most files have neither.
+	const bool hasDirectives = fileData.contains("//@ ");
+	const bool hasSourceStrings = fileData.contains(".qml\"") || fileData.contains(".qml'");
 
 	auto stream = QTextStream(&fileData);
 	auto imports = QVector<QString>();
@@ -175,6 +189,7 @@ bool QmlScanner::scanQmlFile(const QString& path, bool& singleton, bool& interna
 	};
 
 	while (!stream.atEnd()) {
+		if (!inHeader && !hasDirectives && !hasSourceStrings) break;
 		++lineNum;
 		bool hideMask = false;
 		auto rawLine = stream.readLine();
@@ -249,7 +264,8 @@ bool QmlScanner::scanQmlFile(const QString& path, bool& singleton, bool& interna
 			}
 		}
 
-		if (!sourceMasked) collectSourceFiles(line, sources);
+		if (!sourceMasked && hasSourceStrings) collectSourceFiles(line, sources);
+		if (!hasDirectives) continue;
 
 		if (!hideMask && sourceMasked) overrideText.append("// MASKED: " % rawLine % '\n');
 		else overrideText.append(rawLine % '\n');
@@ -293,8 +309,7 @@ bool QmlScanner::scanQmlFile(const QString& path, bool& singleton, bool& interna
 		}
 
 		if (import.endsWith(".js") && pathInfo.isFile()) {
-			if (!this->scannedFiles.contains(cpath)) {
-				this->scannedFiles.push_back(cpath);
+			if (this->markFileScanned(cpath)) {
 				QByteArray jsData;
 				this->readAndHashFile(cpath, jsData);
 			}
@@ -354,7 +369,7 @@ bool QmlScanner::scanQmlJson(const QString& path) {
 	qCDebug(logQmlScanner) << "Synthesized qml file for" << path << qPrintable("\n" + body);
 
 	this->fileIntercepts.insert(path.first(path.length() - 5), body);
-	this->scannedFiles.push_back(path);
+	this->markFileScanned(path);
 	return true;
 }
 

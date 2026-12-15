@@ -7,6 +7,7 @@
 #include <utility>
 
 #include <libdrm/drm_fourcc.h>
+#include <private/qquickitem_p.h>
 #include <private/qquickrendercontrol_p.h>
 #include <private/qquickwindow_p.h>
 #include <private/qsgrenderer_p.h>
@@ -38,6 +39,7 @@
 #include <qscopeguard.h>
 #include <qscreen.h>
 #include <qsemaphore.h>
+#include <qset.h>
 #include <qsgflatcolormaterial.h>
 #include <qsggeometry.h>
 #include <qsgmaterial.h>
@@ -55,6 +57,7 @@
 #include <wayland-client-protocol.h>
 
 #include "../core/animationdriver.hpp"
+#include "../core/generation.hpp"
 #include "../core/logcat.hpp"
 #include "../window/damage.hpp"
 #include "../window/proxywindow.hpp"
@@ -143,6 +146,39 @@ QRegion windowRegion(const QRegion& pixels, qreal scale) {
 	}
 
 	return region;
+}
+
+// QQuickItemPrivate::refWindow() refs children added while its own child loop runs a second time,
+// so they keep the window after their parent leaves it, out of reach of cleanupNodesOnShutdown().
+QList<QQuickItem*> itemsOutsideScene(QQuickWindow* window) {
+	auto* proxied = qobject_cast<ProxiedWindow*>(window);
+	const QObject* anchor = proxied && proxied->proxy() ? static_cast<QObject*>(proxied->proxy()) : window;
+	auto* generation = EngineGeneration::findObjectGeneration(anchor);
+	if (!generation) generation = EngineGeneration::currentGeneration();
+	if (!generation || !generation->root) return {};
+
+	auto* windowPrivate = QQuickWindowPrivate::get(window);
+	QList<QQuickItem*> outside;
+	QList<QObject*> pending {generation->root};
+	QSet<QObject*> seen;
+	while (!pending.isEmpty()) {
+		auto* object = pending.takeLast();
+		if (seen.contains(object)) continue;
+		seen.insert(object);
+		pending.append(object->children());
+
+		auto* item = qobject_cast<QQuickItem*>(object);
+		if (!item) continue;
+		for (auto* child: item->childItems()) pending.append(child);
+		if (QQuickItemPrivate::get(item)->window != window || item == window->contentItem()) continue;
+
+		auto* parent = item->parentItem();
+		const bool reachable = parent ? QQuickItemPrivate::get(parent)->window == window
+		                              : windowPrivate->parentlessItems.contains(item);
+		if (!reachable) outside.append(item);
+	}
+
+	return outside;
 }
 
 qs::window::WindowRenderControl* createRenderControl() { return new WaylandRenderControl(); }
@@ -469,8 +505,12 @@ WaylandRenderControl::~WaylandRenderControl() {
 }
 
 // initializeScene() builds the scene and its thread again.
-void WaylandRenderControl::releaseScene() {
+void WaylandRenderControl::releaseScene(const QList<QQuickItem*>& outsideItems) {
 	if (!this->renderThread || !this->rhi) return;
+
+	// invalidate() frees their textures but only cleans nodes it reaches through these.
+	auto& parentlessItems = QQuickWindowPrivate::get(this->window())->parentlessItems;
+	for (auto* item: outsideItems) parentlessItems.insert(item);
 
 	this->renderThread->invoke([this] {
 		this->rhi->makeThreadLocalNativeContextCurrent();
@@ -482,6 +522,7 @@ void WaylandRenderControl::releaseScene() {
 		this->prepareThread(this->thread());
 		this->renderThread->detach(this->window());
 	});
+	for (auto* item: outsideItems) parentlessItems.remove(item);
 	this->pool.clear();
 	const auto lost = this->renderThread->deviceLost();
 	this->rhi = nullptr;
@@ -558,7 +599,7 @@ void WaylandRenderControl::trimBuffers() {
 	}
 	// renderFrame() builds the scene again once the window draws.
 	if (this->pixelAttached) {
-		this->releaseScene();
+		this->releaseScene(itemsOutsideScene(this->window()));
 		return;
 	}
 	if (!this->pool.trim()) return;
@@ -1024,6 +1065,8 @@ void WaylandRenderControl::completeFrame(const std::shared_ptr<Frame>& frame) {
 	} else if (frame->rendered) {
 		committed = this->commitFrame(*frame, waylandWindow);
 	} else {
+		// The buffer acquired for this frame stays unattached, so trim() may drop it.
+		this->pool.forget();
 		this->commitWithoutFrame();
 	}
 
@@ -1129,7 +1172,7 @@ void WaylandRenderControl::skipFrame() {
 	qCWarning(logRenderControl) << "Graphics device lost for" << this->window()
 	                            << "- rebuilding the scene";
 	this->recoveringDevice = true;
-	this->releaseScene();
+	this->releaseScene(itemsOutsideScene(this->window()));
 	this->scheduleFrame();
 }
 
