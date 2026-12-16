@@ -417,9 +417,16 @@ QString QmlToolingSupport::qmlTypesDir() {
 
 	candidates.append(QML_TYPES_BUILD_DIR);
 	candidates.append(QML_TYPES_DIR);
+	return QmlToolingSupport::findQmlTypesDir(candidates);
+}
 
+QString QmlToolingSupport::findQmlTypesDir(const QStringList& candidates) {
 	for (const auto& dir: candidates) {
-		if (QFileInfo::exists(dir % "/Quickshell/qmldir")) return QDir::cleanPath(dir);
+		if (!QFileInfo::exists(dir % "/Quickshell/qmldir")) continue;
+
+		// Resolve symlinks before "..": /lib64 may point to /usr/lib64.
+		const auto canonical = QFileInfo(dir).canonicalFilePath();
+		if (!canonical.isEmpty()) return canonical;
 	}
 
 	return QString();

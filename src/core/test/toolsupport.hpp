@@ -11,6 +11,7 @@ private slots:
 	void initTestCase();
 	static void waitsForOneShotWriter();
 	void writeTooling();
+	static void symlinkedLibraryDir();
 
 private:
 	QTemporaryDir runtime;

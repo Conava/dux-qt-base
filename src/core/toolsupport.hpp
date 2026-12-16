@@ -4,6 +4,7 @@
 #include <qdir.h>
 #include <qlist.h>
 #include <qstring.h>
+#include <qstringlist.h>
 #include <qtypes.h>
 
 #include "scan.hpp"
@@ -28,6 +29,7 @@ private:
 
 	static QString getQmllsConfig();
 	static QString qmlTypesDir();
+	static QString findQmlTypesDir(const QStringList& candidates);
 	enum class LockResult : quint8 {
 		Acquired,
 		Contended,

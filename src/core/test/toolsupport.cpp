@@ -7,6 +7,7 @@
 #include <qfile.h>
 #include <qfileinfo.h>
 #include <qprocess.h>
+#include <qsystemdetection.h>
 #include <qtemporarydir.h>
 #include <qtenvironmentvariables.h>
 #include <qtest.h>
@@ -79,6 +80,29 @@ void TestToolSupport::writeTooling() {
 	QCOMPARE(QFileInfo(root.filePath(".qmlls.ini")).symLinkTarget(), vfs.filePath(".qmlls.ini"));
 	QVERIFY(QFileInfo(vfs.filePath(".qmlls.ini")).size() > 0);
 	QVERIFY(QFileInfo::exists(vfs.filePath("qs/Widgets/Bar.qml")));
+}
+
+void TestToolSupport::symlinkedLibraryDir() {
+#ifdef Q_OS_WIN
+	QSKIP("QFile::link creates shortcuts on Windows");
+#else
+	const auto prefix = QTemporaryDir();
+	QVERIFY(prefix.isValid());
+	const auto root = QDir(prefix.path());
+	QVERIFY(root.mkpath("usr/lib64"));
+	QVERIFY(QFile::link(root.filePath("usr/lib64"), root.filePath("lib64")));
+	QVERIFY(root.mkpath("usr/share/dux-qt-runtime/qml/Quickshell"));
+	QVERIFY(writeFile(
+	    root.filePath("usr/share/dux-qt-runtime/qml/Quickshell/qmldir"),
+	    "module Quickshell\n"
+	));
+
+	const auto candidate = root.filePath("lib64/../share/dux-qt-runtime/qml");
+	QCOMPARE(
+	    qs::core::QmlToolingSupport::findQmlTypesDir({candidate}),
+	    root.canonicalPath() + "/usr/share/dux-qt-runtime/qml"
+	);
+#endif
 }
 
 int main(int argc, char** argv) {
