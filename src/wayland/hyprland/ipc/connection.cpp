@@ -1,6 +1,7 @@
 #include "connection.hpp"
 #include <algorithm>
 #include <functional>
+#include <optional>
 #include <utility>
 
 #include <qbytearrayview.h>
@@ -36,6 +37,17 @@ namespace qs::hyprland::ipc {
 namespace {
 QS_LOGGING_CATEGORY(logHyprlandIpc, "quickshell.hyprland.ipc", QtWarningMsg);
 QS_LOGGING_CATEGORY(logHyprlandIpcEvents, "quickshell.hyprland.ipc.events", QtWarningMsg);
+
+// Refreshes prune what a reply lacks, so a bad reply must not count as an empty one.
+std::optional<QJsonArray> parseArrayReply(const QByteArray& resp, const char* request) {
+	auto error = QJsonParseError();
+	const auto document = QJsonDocument::fromJson(resp, &error);
+	if (error.error == QJsonParseError::NoError && document.isArray()) return document.array();
+
+	qCWarning(logHyprlandIpc) << "Ignoring unparseable" << request
+	                          << "response:" << error.errorString();
+	return std::nullopt;
+}
 } // namespace
 
 QBindable<HyprlandMonitor*> HyprlandIpc::bindableFocusedMonitor() const {
@@ -724,12 +736,13 @@ void HyprlandIpc::refreshWorkspaces(bool canCreate) {
 		if (!success) return;
 
 		qCDebug(logHyprlandIpc) << "Parsing workspaces response";
-		auto json = QJsonDocument::fromJson(resp).array();
+		const auto json = parseArrayReply(resp, "j/workspaces");
+		if (!json) return;
 
 		const auto& mList = this->mWorkspaces.valueList();
 		auto addresses = QVector<QString>();
 
-		for (auto entry: json) {
+		for (auto entry: *json) {
 			auto object = entry.toObject().toVariantMap();
 
 			this->workspaceAddresses = object.contains("address");
@@ -821,22 +834,13 @@ void HyprlandIpc::refreshToplevels() {
 		if (!success) return;
 
 		qCDebug(logHyprlandIpc) << "Parsing j/clients response";
-		auto error = QJsonParseError();
-		const auto document = QJsonDocument::fromJson(resp, &error);
-
-		// A bad reply would otherwise prune every known toplevel.
-		if (error.error != QJsonParseError::NoError || !document.isArray()) {
-			qCWarning(logHyprlandIpc) << "Ignoring unparseable j/clients response:"
-			                          << error.errorString();
-			return;
-		}
-
-		auto json = document.array();
+		const auto json = parseArrayReply(resp, "j/clients");
+		if (!json) return;
 
 		const auto& mList = this->mToplevels.valueList();
 		auto addresses = QVector<quint64>();
 
-		for (auto entry: json) {
+		for (auto entry: *json) {
 			auto object = entry.toObject().toVariantMap();
 
 			bool ok = false;
@@ -972,12 +976,13 @@ void HyprlandIpc::refreshMonitors(bool canCreate) {
 		this->monitorsRequested = true;
 
 		qCDebug(logHyprlandIpc) << "parsing monitors response";
-		auto json = QJsonDocument::fromJson(resp).array();
+		const auto json = parseArrayReply(resp, "j/monitors");
+		if (!json) return;
 
 		const auto& mList = this->mMonitors.valueList();
 		auto names = QVector<QString>();
 
-		for (auto entry: json) {
+		for (auto entry: *json) {
 			auto object = entry.toObject().toVariantMap();
 			auto name = object.value("name").toString();
 
