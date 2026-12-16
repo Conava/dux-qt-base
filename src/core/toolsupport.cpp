@@ -406,7 +406,7 @@ QmlToolingSupport::LockResult QmlToolingSupport::lockTooling(bool oneShot) {
 }
 
 // Next to the loaded library first, so a moved prefix still finds them; then the build tree, for
-// dev and QTBASE=1 builds; then the configured prefix.
+// dev and QTRUNTIME=1 builds; then the configured prefix.
 QString QmlToolingSupport::qmlTypesDir() {
 	QStringList candidates;
 

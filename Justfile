@@ -1,5 +1,5 @@
 builddir := 'build'
-lintdir := env_var_or_default('XDG_CACHE_HOME', env_var('HOME') / '.cache') / 'dux-qt-base'
+lintdir := env_var_or_default('XDG_CACHE_HOME', env_var('HOME') / '.cache') / 'dux-qt-runtime'
 # keep in sync with shell.nix
 tidyfox_rev := '9d85d7e7dea2602aa74ec3168955fee69967e92f'
 
@@ -60,7 +60,7 @@ clean:
 	rm -rf {{builddir}}
 
 run *ARGS='': build
-	{{builddir}}/src/dux-qt-base {{ARGS}}
+	{{builddir}}/src/dux-qt-runtime {{ARGS}}
 
 test *ARGS='': build
 	ctest --test-dir {{builddir}} --output-on-failure {{ARGS}}

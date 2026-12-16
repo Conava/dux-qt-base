@@ -1,9 +1,9 @@
-# dux-qt-base
+# dux-qt-runtime
 
 Shared QML runtime for Dux apps. Based on
 [quickshell](https://quickshell.outfoxxed.me) by outfoxxed, with changes for
 loading the runtime into an app's own process. Apps such as dms use
-`libdux-qt-base.so.0` to run their UI under their own name without installing
+`libdux-qt-runtime.so.0` to run their UI under their own name without installing
 `qs`.
 
 The upstream QML imports, config format, pragmas, IPC commands, runtime paths
@@ -28,48 +28,48 @@ cmake --build build
 cmake --install build
 ```
 
-Installs the shared library, C header and `dux-qt-base.pc`. QML modules are
+Installs the shared library, C header and `dux-qt-runtime.pc`. QML modules are
 built into the library. There is no separate QML install, desktop entry, icon
 or `qs` symlink. The internal CMake target is named `quickshell`.
 
 jemalloc is disabled by default. The crash handler is on by default on Linux
 and needs `cpptrace`; `-DCRASH_HANDLER=OFF` builds without it. Set
 `-DBUILD_EXECUTABLE=ON` to also build a standalone executable named
-`dux-qt-base`.
+`dux-qt-runtime`.
 
 ## Use
 
-The C API is declared in `include/dux-qt-base/dux_qt_base.h`:
+The C API is declared in `include/dux-qt-runtime/dux_qt_runtime.h`:
 
 ```c
-#include <dux-qt-base/dux_qt_base.h>
+#include <dux-qt-runtime/dux_qt_runtime.h>
 
-int dqb_main(int argc, char** argv);
-const char* dqb_version(void);
-const char* dqb_git_revision(void);
+int dqr_main(int argc, char** argv);
+const char* dqr_version(void);
+const char* dqr_git_revision(void);
 ```
 
-Pass the quickshell command line to `dqb_main`, including `argv[0]`. It returns
+Pass the quickshell command line to `dqr_main`, including `argv[0]`. It returns
 the command's exit status. Run it on the main thread, once per process.
-`dqb_version` and `dqb_git_revision` return the library's build version and
+`dqr_version` and `dqr_git_revision` return the library's build version and
 commit.
 
 ### Wrappers
 
-A wrapper passes its command line to `dqb_main`. [example](example) has four,
+A wrapper passes its command line to `dqr_main`. [example](example) has four,
 with a `shell.qml` to run. The full set, with Go, Rust, LuaJIT and Bun, is at
-[duxlabs.dev/docs/qtbase/wrappers](https://duxlabs.dev/docs/qtbase/wrappers).
+[duxlabs.dev/docs/qtruntime/wrappers](https://duxlabs.dev/docs/qtruntime/wrappers).
 
-In C, with the header and `dux-qt-base.pc` installed:
+In C, with the header and `dux-qt-runtime.pc` installed:
 
 ```c
-#include <dux-qt-base/dux_qt_base.h>
+#include <dux-qt-runtime/dux_qt_runtime.h>
 
-int main(int argc, char** argv) { return dqb_main(argc, argv); }
+int main(int argc, char** argv) { return dqr_main(argc, argv); }
 ```
 
 ```sh
-cc example/main.c $(pkg-config --cflags --libs dux-qt-base) -o hello
+cc example/main.c $(pkg-config --cflags --libs dux-qt-runtime) -o hello
 ./hello -p example/shell.qml
 ```
 
@@ -83,13 +83,13 @@ import sys
 
 signal.signal(signal.SIGINT, signal.SIG_DFL)
 
-lib = ctypes.CDLL("libdux-qt-base.so.0")
-lib.dqb_main.argtypes = [ctypes.c_int, ctypes.POINTER(ctypes.c_char_p)]
-lib.dqb_main.restype = ctypes.c_int
+lib = ctypes.CDLL("libdux-qt-runtime.so.0")
+lib.dqr_main.argtypes = [ctypes.c_int, ctypes.POINTER(ctypes.c_char_p)]
+lib.dqr_main.restype = ctypes.c_int
 
 args = [arg.encode() for arg in sys.argv]
 argv = (ctypes.c_char_p * (len(args) + 1))(*args, None)
-sys.exit(lib.dqb_main(len(args), argv))
+sys.exit(lib.dqr_main(len(args), argv))
 ```
 
 ```sh
@@ -100,19 +100,29 @@ example/run.py -p example/shell.qml
 script that hands the call to `python3`, as bash cannot call into a library.
 
 Python and Ruby install their own signal handlers, and those did not run while
-`dqb_main` was running: Ctrl+C had no effect on either, nor SIGTERM on Ruby.
+`dqr_main` was running: Ctrl+C had no effect on either, nor SIGTERM on Ruby.
 The wrappers put the default handlers back first.
 
-For Go, use `github.com/duxlabs-dev/dux-go/qtbase`. The package starts another
+For Go, use `github.com/duxlabs-dev/dux-go/qtruntime`. The package starts another
 instance of the app with the `qs` subcommand, then loads the library using
 purego. It requires no cgo. Other commands do not load Qt.
 
 Library lookup order:
 
 1. An embedded library extracted by the app.
-2. `libdux-qt-base.so.0` in the executable's directory.
-3. `../lib/<binary name>/libdux-qt-base.so.0`, relative to that directory.
-4. `libdux-qt-base.so.0` through the system loader.
+2. `libdux-qt-runtime.so.0` in the executable's directory.
+3. `../lib/<binary name>/libdux-qt-runtime.so.0`, relative to that directory.
+4. `libdux-qt-runtime.so.0` through the system loader.
+
+If none loads, it falls back to the old `libdux-qt-base.so.0` and its `dqb_*`
+functions.
+
+## Renamed from dux-qt-base
+
+This library was `dux-qt-base` with `dqb_*` functions. Linux and BSD builds also
+install `libdux-qt-base.so.0`, which exports the old `dqb_*` names and forwards
+them to `dqr_*`, so apps built before the rename still load. Build with
+`-DDUX_QT_BASE_COMPAT=OFF` to leave it out.
 
 ## Windows and macOS
 
@@ -129,8 +139,8 @@ QML runs everywhere. Any build without Wayland gets this version of the module:
 - `BackgroundEffect.blurRegion` is accepted and has no effect. There is no
   blur outside of Wayland yet.
 
-The library is `dux-qt-base.dll` with the import library `libdux-qt-base.a` on
-Windows. On macOS CMake names it `libdux-qt-base.0.dylib`.
+The library is `dux-qt-runtime.dll` with the import library `libdux-qt-runtime.a` on
+Windows. On macOS CMake names it `libdux-qt-runtime.0.dylib`.
 
 What differs from Linux:
 

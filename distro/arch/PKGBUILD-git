@@ -1,6 +1,6 @@
 # Maintainer: Avenge Media <avengemediallc at gmail dot com>
 
-pkgname=dux-qt-base-git
+pkgname=dux-qt-runtime-git
 _pkgname=${pkgname%-git}
 pkgver=0.3.2.r1.gf67dd65
 pkgrel=1
@@ -33,8 +33,9 @@ makedepends=(cli11
              vulkan-headers
              wayland-protocols)
 optdepends=('qt6-svg: svg images and icons')
-provides=("$_pkgname=$pkgver")
-conflicts=("$_pkgname")
+provides=("$_pkgname=$pkgver" libdux-qt-runtime.so libdux-qt-base.so "dux-qt-base=$pkgver")
+conflicts=("$_pkgname" "$_pkgname-bin" dux-qt-base dux-qt-base-git dux-qt-base-bin)
+replaces=(dux-qt-base-git)
 source=("$_pkgname::git+$url.git")
 sha256sums=('SKIP')
 

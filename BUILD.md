@@ -1,43 +1,54 @@
 # Build instructions
 Instructions for building from source and for distro packagers.
 
-dux-qt-base is the quickshell runtime built as a shared library. There is no
-executable: consumers link `libdux-qt-base.so` and call `dqb_main()` from
-`dux_qt_base.h`. Go consumers use `#cgo pkg-config: dux-qt-base`.
+dux-qt-runtime is the quickshell runtime built as a shared library. There is no
+executable: consumers link `libdux-qt-runtime.so` and call `dqr_main()` from
+`dux_qt_runtime.h`. Go consumers use `#cgo pkg-config: dux-qt-runtime`.
 
 ## What gets installed
 `cmake --install` writes exactly these files, nothing else:
 
-- `<libdir>/libdux-qt-base.so.<version>`, plus the `.so.0` and `.so` symlinks
-- `<libdir>/pkgconfig/dux-qt-base.pc`
-- `<prefix>/include/dux-qt-base/dux_qt_base.h`
-- `<datadir>/dux-qt-base/qml/`, the `Quickshell` modules' `qmldir`, `.qmltypes`
+- `<libdir>/libdux-qt-runtime.so.<version>`, plus the `.so.0` and `.so` symlinks
+- `<libdir>/pkgconfig/dux-qt-runtime.pc`
+- `<prefix>/include/dux-qt-runtime/dux_qt_runtime.h`
+- `<datadir>/dux-qt-runtime/qml/`, the `Quickshell` modules' `qmldir`, `.qmltypes`
   and `.qml` files (pkg-config variable `qmldir`)
+- `<libdir>/libdux-qt-base.so.0`, a compat library for apps built against the
+  old name, see below
 
 QML modules are compiled into the library, so the files under `qml/` are type
 information for qmllint and qmlls only, and are never loaded at runtime. They
 let a config lint without upstream quickshell installed; the `tooling`
 subcommand (`dms qs tooling -p <config>`) writes the `.qmlls.ini` that points
 at them. The library looks for them next to itself, so a relocated prefix still
-works; dev and `QTBASE=1` builds use the build tree's `qml_modules` instead. A
-`.dux-qt-base` marker file identifies the directory. Ship them in the runtime
+works; dev and `QTRUNTIME=1` builds use the build tree's `qml_modules` instead. A
+`.dux-qt-runtime` marker file identifies the directory. Ship them in the runtime
 package. No desktop or icon files land on
 disk. Drop any `INSTALL_QML_PREFIX` or `INSTALL_QMLDIR` flags carried over from
 a quickshell recipe, they no longer do anything.
 
-Split packages as runtime (`.so.0`, `.so.<version>`) and dev (`.so` symlink,
-`.pc`, header). Maintained recipes for Arch, Fedora, openSUSE, Debian, Ubuntu
-and Void live in [dux-repo](https://github.com/duxlabs-dev/dux-repo), Nix uses
-`default.nix`.
+Split packages as runtime (`.so.0`, `.so.<version>`, `libdux-qt-base.so.0`)
+and dev (`.so` symlink, `.pc`, header). Maintained recipes for Arch, Fedora,
+openSUSE, Debian, Ubuntu and Void live in
+[dux-repo](https://github.com/duxlabs-dev/dux-repo), Nix uses `default.nix`.
 
 ## Packaging
 Set `-DDISTRIBUTOR="your distribution platform"` so bug reports identify the
-package, for example `AUR (dux-qt-base-git)` or `Fedora COPR (dux-qt-base)`.
+package, for example `AUR (dux-qt-runtime-git)` or `Fedora COPR (dux-qt-runtime)`.
 Pass `-DGIT_REVISION=<commit or tag>` when building from a tarball, otherwise
 cmake asks `git rev-parse HEAD`.
 
 Set `-DCMAKE_INSTALL_LIBDIR` explicitly (`lib`, `lib64`, or the multiarch
 triplet dir); the `.pc` file is generated from it.
+
+### Renamed from dux-qt-base
+The library was called `libdux-qt-base` with `dqb_*` symbols. With
+`DUX_QT_BASE_COMPAT` (default `ON` on Linux and the BSDs) the build also
+installs `libdux-qt-base.so.0`, which links `libdux-qt-runtime.so.0` and
+forwards `dqb_main`, `dqb_version` and `dqb_git_revision` to the `dqr_*`
+functions, so apps built against the old name keep running until they are
+rebuilt. It has no header, `.pc` or `.so` symlink. Ship it in the runtime
+package, and have that package provide, obsolete or replace `dux-qt-base`.
 
 `CRASH_HANDLER` is on by default on Linux and needs `cpptrace`. Package it
 with the crash handler wherever the distribution has cpptrace, and pass
@@ -200,8 +211,8 @@ Dependencies:
 No `libdrm`, `pkg-config` or `spirv-tools` is needed. The build is the same
 cmake invocation as below with `-DCMAKE_PREFIX_PATH` pointing at Qt.
 
-`cmake --install` writes the library to `bin/dux-qt-base.dll` and its import
-library to `lib/libdux-qt-base.a` on Windows. At runtime the dll needs the Qt
+`cmake --install` writes the library to `bin/dux-qt-runtime.dll` and its import
+library to `lib/libdux-qt-runtime.a` on Windows. At runtime the dll needs the Qt
 libraries, plugins and QML modules, plus the toolchain's C++ runtime, which is
 `libc++.dll` and `libunwind.dll` with llvm-mingw.
 

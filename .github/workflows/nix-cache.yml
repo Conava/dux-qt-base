@@ -91,6 +91,6 @@ jobs:
           pin() {
             "$NIKS3" push --server-url "$CACHE_URL" --auth-token-script "$TOKEN_SCRIPT" --pin "$1" "$2"
           }
-          qt_base_drv=$(nix-store --query --references "$(nix eval --raw "$FLAKE#default.drvPath")" | grep -- '-dux-qt-base-[0-9][^/]*\.drv$')
+          qt_runtime_drv=$(nix-store --query --references "$(nix eval --raw "$FLAKE#default.drvPath")" | grep -E -- '-dux-qt-(runtime|base)-[0-9][^/]*\.drv$')
           pin "$PIN" "$(readlink -f result)"
-          pin "$PIN-dux-qt-base" "$(nix build --no-link --print-out-paths "$qt_base_drv^out")"
+          pin "$PIN-dux-qt-runtime" "$(nix build --no-link --print-out-paths "$qt_runtime_drv^out")"

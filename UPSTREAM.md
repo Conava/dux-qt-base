@@ -39,7 +39,7 @@ Drop each from this list once it lands upstream.
 ## modifications
 
 This section is the modification notice required by GPL section 5(a).
-dux-qt-base is a modified version of quickshell, changed since the import on
+dux-qt-runtime is a modified version of quickshell, changed since the import on
 2026-11-06. The fork's commits and the files they touch:
 
 ```sh

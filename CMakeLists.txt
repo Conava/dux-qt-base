@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(dux-qt-base VERSION "0.4.81" LANGUAGES CXX C)
+project(dux-qt-runtime VERSION "0.4.81" LANGUAGES CXX C)
 
 set(UNRELEASED_FEATURES)
 
@@ -10,7 +10,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(QS_BUILD_OPTIONS "")
 
 # should be changed for forks
-set(CRASHREPORT_URL "https://github.com/duxlabs-dev/dux-qt-base/issues/new?template=crash.yml" CACHE STRING "Bugreport URL")
+set(CRASHREPORT_URL "https://github.com/duxlabs-dev/dux-qt-runtime/issues/new?template=crash.yml" CACHE STRING "Bugreport URL")
 
 function(boption VAR NAME DEFAULT)
 	cmake_parse_arguments(PARSE_ARGV 3 arg "" "REQUIRES" "")
@@ -49,7 +49,7 @@ else()
 	set(UNIX_DESKTOP ON)
 endif()
 
-message(STATUS "dux-qt-base configuration")
+message(STATUS "dux-qt-runtime configuration")
 message(STATUS "  Distributor: ${DISTRIBUTOR}")
 boption(NO_PCH "Disable precompild headers (dev)" OFF)
 boption(BUILD_TESTING "Build tests (dev)" OFF)
@@ -58,6 +58,7 @@ boption(ASAN "ASAN (dev)" OFF) # note: better output with gcc than clang
 boption(FRAME_POINTERS "Keep Frame Pointers (dev)" ${ASAN})
 
 boption(USE_JEMALLOC "Use jemalloc" OFF)
+boption(DUX_QT_BASE_COMPAT "dux-qt-base compat library" ${UNIX_DESKTOP})
 boption(CRASH_HANDLER "Crash Handling" ${UNIX_DESKTOP})
 boption(SOCKETS "Unix Sockets" ON)
 boption(WAYLAND "Wayland" ${UNIX_DESKTOP})

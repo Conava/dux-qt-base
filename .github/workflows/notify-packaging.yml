@@ -36,7 +36,7 @@ jobs:
         run: |
           set -euo pipefail
           gh api "repos/${OWNER}/dux-repo/dispatches" \
-            -f event_type=qt-base-release \
+            -f event_type=qt-runtime-release \
             -f "client_payload[ref]=$REF" \
             -f "client_payload[source]=${{ github.repository }}"
-          echo "dispatched qt-base-release (${REF}) to ${OWNER}/dux-repo" >> "$GITHUB_STEP_SUMMARY"
+          echo "dispatched qt-runtime-release (${REF}) to ${OWNER}/dux-repo" >> "$GITHUB_STEP_SUMMARY"

@@ -1,12 +1,12 @@
 %global tag 0.3.2
 
-Name:           dux-qt-base
+Name:           dux-qt-runtime
 Version:        %{tag}
 Release:        1%{?dist}
 Summary:        Quickshell QML runtime as a shared library with a C entry point
 
 License:        LGPL-3.0-only
-URL:            https://github.com/duxlabs-dev/dux-qt-base
+URL:            https://github.com/duxlabs-dev/dux-qt-runtime
 Source0:        %{url}/archive/v%{tag}/%{name}-%{tag}.tar.gz
 
 BuildRequires:  cmake
@@ -47,22 +47,26 @@ BuildRequires:  wayland-devel
 Requires:       qt6-qtwayland%{?_isa}
 Recommends:     qt6-qtsvg%{?_isa}
 
+Provides:       dux-qt-base = %{version}-%{release}
+Obsoletes:      dux-qt-base < %{version}-%{release}
 Conflicts:      %{name}-git
 
 %description
-Quickshell QML runtime, built as libdux-qt-base.so. Exposes the quickshell
-command line as dqb_main() so Go and C programs can embed it. QML modules are
+Quickshell QML runtime, built as libdux-qt-runtime.so. Exposes the quickshell
+command line as dqr_main() so Go and C programs can embed it. QML modules are
 compiled into the library.
 
 %package        devel
 Summary:        Development files for %{name}
 Requires:       %{name}%{?_isa} = %{version}-%{release}
 Requires:       pkgconfig
+Provides:       dux-qt-base-devel = %{version}-%{release}
+Obsoletes:      dux-qt-base-devel < %{version}-%{release}
 Conflicts:      %{name}-git-devel
 
 %description    devel
-Header and pkg-config file for linking against libdux-qt-base. Go consumers
-use `#cgo pkg-config: dux-qt-base`.
+Header and pkg-config file for linking against libdux-qt-runtime. Go consumers
+use `#cgo pkg-config: dux-qt-runtime`.
 
 %prep
 %autosetup -n %{name}-%{tag} -p1
@@ -81,15 +85,16 @@ use `#cgo pkg-config: dux-qt-base`.
 %files
 %license LICENSE LICENSE-GPL
 %doc README.md UPSTREAM.md changelog/v%{tag}.md
+%{_libdir}/libdux-qt-runtime.so.0
+%{_libdir}/libdux-qt-runtime.so.0.*
 %{_libdir}/libdux-qt-base.so.0
-%{_libdir}/libdux-qt-base.so.0.*
-%{_datadir}/dux-qt-base/
+%{_datadir}/dux-qt-runtime/
 
 %files devel
 %doc BUILD.md
-%{_includedir}/dux-qt-base/
-%{_libdir}/libdux-qt-base.so
-%{_libdir}/pkgconfig/dux-qt-base.pc
+%{_includedir}/dux-qt-runtime/
+%{_libdir}/libdux-qt-runtime.so
+%{_libdir}/pkgconfig/dux-qt-runtime.pc
 
 %changelog
 * Fri Nov 06 2026 Avenge Media <AvengeMedia.US@gmail.com> - 0.3.2-1

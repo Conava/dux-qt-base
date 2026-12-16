@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Turn the ninja link command of libdux-qt-base.so into a pkg-config file that
+"""Turn the ninja link command of libdux-qt-runtime.so into a pkg-config file that
 links the same objects and archives statically into a cgo binary."""
 import hashlib, os, shlex, subprocess, sys
 
@@ -8,7 +8,7 @@ out = sys.argv[2]
 version = open(os.path.join(build, "CMakeCache.txt")).read()
 version = [l.split("=")[1] for l in version.splitlines() if l.startswith("CMAKE_PROJECT_VERSION:")][0]
 cmd = subprocess.check_output(
-    ["ninja", "-C", build, "-t", "commands", f"src/libdux-qt-base.so.{version}"], text=True
+    ["ninja", "-C", build, "-t", "commands", f"src/libdux-qt-runtime.so.{version}"], text=True
 ).strip().splitlines()[-1]
 if "&&" in cmd:
     cmd = [p for p in cmd.split("&&") if "-o " in p][0]
@@ -47,10 +47,10 @@ libs = " ".join(shlex.quote(x) for x in flags)
 # go's build cache ignores pkg-config link flags, a define keyed on them busts it
 link_id = hashlib.sha1(libs.encode()).hexdigest()[:12]
 with open(out, "w") as f:
-    f.write(f"""Name: dux-qt-base
+    f.write(f"""Name: dux-qt-runtime
 Description: quickshell runtime linked statically from the in-tree build
 Version: {version}
-Cflags: -I{src}/include -DDQB_LINK_ID_{link_id}
+Cflags: -I{src}/include -DDQR_LINK_ID_{link_id}
 Libs: {libs}
 """)
 print(f"{out}: {sum(x.endswith('.a') for x in flags)} archives, {sum(x.endswith('.o') for x in flags)} objects")

@@ -1,6 +1,6 @@
 # Maintainer: Avenge Media <avengemediallc at gmail dot com>
 
-pkgname=dux-qt-base
+pkgname=dux-qt-runtime
 pkgver=0.3.2
 pkgrel=1
 pkgdesc='Quickshell QML runtime as a shared library with a C entry point'
@@ -31,7 +31,9 @@ makedepends=(cli11
              vulkan-headers
              wayland-protocols)
 optdepends=('qt6-svg: svg images and icons')
-conflicts=("$pkgname-git")
+provides=(libdux-qt-runtime.so libdux-qt-base.so "dux-qt-base=$pkgver")
+conflicts=("$pkgname-git" "$pkgname-bin" dux-qt-base dux-qt-base-git dux-qt-base-bin)
+replaces=(dux-qt-base)
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('SKIP')
 

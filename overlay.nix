@@ -1,5 +1,6 @@
 { rev ? null }: (final: prev: {
-  dux-qt-base = final.callPackage ./default.nix {
+  dux-qt-runtime = final.callPackage ./default.nix {
     gitRev = rev;
   };
+  dux-qt-base = final.dux-qt-runtime;
 })

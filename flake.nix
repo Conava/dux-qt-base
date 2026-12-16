@@ -16,14 +16,15 @@
     };
 
     packages = forEachSystem (system: pkgs: rec {
-      dux-qt-base = pkgs.dux-qt-base;
-      default = dux-qt-base;
+      dux-qt-runtime = pkgs.dux-qt-runtime;
+      dux-qt-base = dux-qt-runtime;
+      default = dux-qt-runtime;
     });
 
     devShells = forEachSystem (system: pkgs: rec {
       default = import ./shell.nix {
         inherit pkgs;
-        dux-qt-base = self.packages.${system}.dux-qt-base.override {
+        dux-qt-runtime = self.packages.${system}.dux-qt-runtime.override {
           stdenv = pkgs.clangStdenv;
         };
       };

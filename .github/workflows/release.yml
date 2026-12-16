@@ -1,7 +1,7 @@
 name: Create Release
 
 # Tag push: creates the GitHub release and attaches the prebuilt Arch libraries
-# for the AUR dux-qt-base-bin package. Manual run with an existing tag attaches
+# for the AUR dux-qt-runtime-bin package. Manual run with an existing tag attaches
 # fresh assets built against the Arch Qt of the day (Qt rebuilds).
 
 on:
@@ -38,7 +38,7 @@ jobs:
       - name: Check tag matches project version
         if: github.event_name == 'push'
         run: |
-          version=$(sed -nE 's/^project\(dux-qt-base VERSION "([^"]+)".*/\1/p' CMakeLists.txt)
+          version=$(sed -nE 's/^project\(dux-qt-runtime VERSION "([^"]+)".*/\1/p' CMakeLists.txt)
           if [ "v$version" != "$TAG" ]; then
             echo "::error::tag $TAG does not match CMakeLists.txt version $version"
             exit 1
@@ -113,19 +113,20 @@ jobs:
             -DCMAKE_BUILD_TYPE=RelWithDebInfo \
             -DCMAKE_INSTALL_PREFIX=/usr \
             -DCMAKE_INSTALL_LIBDIR=lib \
-            -DDISTRIBUTOR="AUR (dux-qt-base-bin)" \
+            -DDISTRIBUTOR="AUR (dux-qt-runtime-bin)" \
             -DGIT_REVISION="$TAG"
           cmake --build build
           DESTDIR="$PWD/dest" cmake --install build
           # makepkg strips at package time anyway; keep the asset small
-          find dest -name 'libdux-qt-base.so.*' -type f -exec strip --strip-unneeded {} +
+          find dest -name 'libdux-qt-*.so.*' -type f -exec strip --strip-unneeded {} +
+          test -f dest/usr/lib/libdux-qt-base.so.0
 
       - name: Package
         id: package
         run: |
           VERSION="${TAG#v}"
           QTVER=$(pacman -Q qt6-base | awk '{print $2}' | sed 's/-[0-9]*$//')
-          ASSET="dux-qt-base-${VERSION}-qt${QTVER}-${{ matrix.arch }}.tar.zst"
+          ASSET="dux-qt-runtime-${VERSION}-qt${QTVER}-${{ matrix.arch }}.tar.zst"
           tar -C dest --zstd -cf "$ASSET" usr
           sha256sum "$ASSET" > "$ASSET.sha256"
           echo "asset=$ASSET" >> "$GITHUB_OUTPUT"

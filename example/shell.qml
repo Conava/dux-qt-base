@@ -6,7 +6,7 @@ FloatingWindow {
 
 	Text {
 		anchors.centerIn: parent
-		text: "hello from dux-qt-base"
+		text: "hello from dux-qt-runtime"
 		color: palette.windowText
 	}
 }

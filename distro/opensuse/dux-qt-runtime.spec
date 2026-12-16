@@ -1,15 +1,15 @@
 %global tag 0.3.2
 %global sover 0
-%global libname libdux-qt-base%{sover}
-%global __requires_exclude_from ^%{_datadir}/dux-qt-base/qml/.*$
+%global libname libdux-qt-runtime%{sover}
+%global __requires_exclude_from ^%{_datadir}/dux-qt-runtime/qml/.*$
 
-Name:           dux-qt-base
+Name:           dux-qt-runtime
 Version:        %{tag}
 Release:        1%{?dist}
 Summary:        Quickshell QML runtime as a shared library with a C entry point
 
 License:        LGPL-3.0-only
-URL:            https://github.com/duxlabs-dev/dux-qt-base
+URL:            https://github.com/duxlabs-dev/dux-qt-runtime
 Source0:        %{url}/archive/v%{tag}/%{name}-%{tag}.tar.gz
 
 BuildRequires:  cmake
@@ -48,28 +48,34 @@ BuildRequires:  pkgconfig(xcb)
 BuildRequires:  pkgconfig(xkbcommon)
 
 %description
-Quickshell QML runtime, built as libdux-qt-base.so. Exposes the quickshell
-command line as dqb_main() so Go and C programs can embed it. QML modules are
+Quickshell QML runtime, built as libdux-qt-runtime.so. Exposes the quickshell
+command line as dqr_main() so Go and C programs can embed it. QML modules are
 compiled into the library.
 
 %package -n %{libname}
 Summary:        Quickshell QML runtime shared library
 Requires:       qt6-wayland
 Recommends:     qt6-svg-imports
+Provides:       dux-qt-base = %{version}-%{release}
+Obsoletes:      dux-qt-base < %{version}-%{release}
+Provides:       libdux-qt-base%{sover} = %{version}-%{release}
+Obsoletes:      libdux-qt-base%{sover} < %{version}-%{release}
 
 %description -n %{libname}
-Quickshell QML runtime, built as libdux-qt-base.so. Exposes the quickshell
-command line as dqb_main() so Go and C programs can embed it. QML modules are
+Quickshell QML runtime, built as libdux-qt-runtime.so. Exposes the quickshell
+command line as dqr_main() so Go and C programs can embed it. QML modules are
 compiled into the library.
 
 %package        devel
 Summary:        Development files for %{name}
 Requires:       %{libname} = %{version}-%{release}
 Requires:       pkgconfig
+Provides:       dux-qt-base-devel = %{version}-%{release}
+Obsoletes:      dux-qt-base-devel < %{version}-%{release}
 
 %description    devel
-Header and pkg-config file for linking against libdux-qt-base. Go consumers
-use `#cgo pkg-config: dux-qt-base`.
+Header and pkg-config file for linking against libdux-qt-runtime. Go consumers
+use `#cgo pkg-config: dux-qt-runtime`.
 
 %prep
 %setup -q -n %{name}-%{tag}
@@ -92,15 +98,16 @@ DESTDIR=%{buildroot} cmake --install build
 %files -n %{libname}
 %license LICENSE LICENSE-GPL
 %doc README.md UPSTREAM.md
+%{_libdir}/libdux-qt-runtime.so.%{sover}
+%{_libdir}/libdux-qt-runtime.so.%{sover}.*
 %{_libdir}/libdux-qt-base.so.%{sover}
-%{_libdir}/libdux-qt-base.so.%{sover}.*
-%{_datadir}/dux-qt-base/
+%{_datadir}/dux-qt-runtime/
 
 %files devel
 %doc BUILD.md
-%{_includedir}/dux-qt-base/
-%{_libdir}/libdux-qt-base.so
-%{_libdir}/pkgconfig/dux-qt-base.pc
+%{_includedir}/dux-qt-runtime/
+%{_libdir}/libdux-qt-runtime.so
+%{_libdir}/pkgconfig/dux-qt-runtime.pc
 
 %changelog
 * Fri Nov 06 2026 Avenge Media <AvengeMedia.US@gmail.com> - 0.3.2-1

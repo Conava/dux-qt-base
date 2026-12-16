@@ -1,5 +1,5 @@
 name: Crash report
-description: dux-qt-base or an app running on it has crashed
+description: dux-qt-runtime or an app running on it has crashed
 labels: ["bug", "crash"]
 body:
   - type: textarea

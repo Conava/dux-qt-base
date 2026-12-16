@@ -1,3 +1,3 @@
-#include <dux-qt-base/dux_qt_base.h>
+#include <dux-qt-runtime/dux_qt_runtime.h>
 
-int main(int argc, char** argv) { return dqb_main(argc, argv); }
+int main(int argc, char** argv) { return dqr_main(argc, argv); }

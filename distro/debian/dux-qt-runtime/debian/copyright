@@ -1,7 +1,7 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
-Upstream-Name: dux-qt-base
+Upstream-Name: dux-qt-runtime
 Upstream-Contact: Avenge Media <AvengeMedia.US@gmail.com>
-Source: https://github.com/duxlabs-dev/dux-qt-base
+Source: https://github.com/duxlabs-dev/dux-qt-runtime
 Comment: fork of quickshell (https://git.outfoxxed.me/quickshell/quickshell)
  by outfoxxed, rebuilt as a shared library. the full license texts ship in
  the source tree as LICENSE (LGPL-3.0) and LICENSE-GPL (GPL-3.0).

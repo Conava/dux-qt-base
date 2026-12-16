@@ -3,8 +3,8 @@ libdir=@CMAKE_INSTALL_FULL_LIBDIR@
 includedir=@CMAKE_INSTALL_FULL_INCLUDEDIR@
 qmldir=@QS_PC_QML_TYPES_DIR@
 
-Name: dux-qt-base
+Name: dux-qt-runtime
 Description: Quickshell QML runtime as a shared library with a C entry point
 Version: @PROJECT_VERSION@
-Libs: -L${libdir} -ldux-qt-base
+Libs: -L${libdir} -ldux-qt-runtime
 Cflags: -I${includedir}

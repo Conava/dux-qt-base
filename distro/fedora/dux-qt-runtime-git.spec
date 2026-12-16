@@ -15,13 +15,13 @@ printf '%s^%s.git%s\n' \
     "$(git rev-parse --short=8 HEAD)"
 }}}
 
-Name:           dux-qt-base-git
+Name:           dux-qt-runtime-git
 Version:        %{version}
 Release:        1%{?dist}
 Summary:        Quickshell QML runtime as a shared library with a C entry point (git)
 
 License:        LGPL-3.0-only
-URL:            https://github.com/duxlabs-dev/dux-qt-base
+URL:            https://github.com/duxlabs-dev/dux-qt-runtime
 VCS:            {{{ git_repo_vcs }}}
 Source0:        {{{ git_repo_pack }}}
 
@@ -64,24 +64,32 @@ BuildRequires:  wayland-devel
 Requires:       qt6-qtwayland%{?_isa}
 Recommends:     qt6-qtsvg%{?_isa}
 
+Provides:       dux-qt-runtime = %{version}-%{release}
+Conflicts:      dux-qt-runtime
 Provides:       dux-qt-base = %{version}-%{release}
 Conflicts:      dux-qt-base
+Provides:       dux-qt-base-git = %{version}-%{release}
+Obsoletes:      dux-qt-base-git < %{version}-%{release}
 
 %description
-Quickshell QML runtime, built as libdux-qt-base.so from the master branch.
-Exposes the quickshell command line as dqb_main() so Go and C programs can
+Quickshell QML runtime, built as libdux-qt-runtime.so from the master branch.
+Exposes the quickshell command line as dqr_main() so Go and C programs can
 embed it. QML modules are compiled into the library.
 
 %package        devel
 Summary:        Development files for %{name}
 Requires:       %{name}%{?_isa} = %{version}-%{release}
 Requires:       pkgconfig
+Provides:       dux-qt-runtime-devel = %{version}-%{release}
+Conflicts:      dux-qt-runtime-devel
 Provides:       dux-qt-base-devel = %{version}-%{release}
 Conflicts:      dux-qt-base-devel
+Provides:       dux-qt-base-git-devel = %{version}-%{release}
+Obsoletes:      dux-qt-base-git-devel < %{version}-%{release}
 
 %description    devel
-Header and pkg-config file for linking against libdux-qt-base. Go consumers
-use `#cgo pkg-config: dux-qt-base`.
+Header and pkg-config file for linking against libdux-qt-runtime. Go consumers
+use `#cgo pkg-config: dux-qt-runtime`.
 
 %prep
 {{{ git_repo_setup_macro }}}
@@ -101,15 +109,16 @@ COMMIT=$(echo "%{version}" | sed -n 's/.*git\([0-9a-f]*\)$/\1/p')
 %files
 %license LICENSE LICENSE-GPL
 %doc README.md UPSTREAM.md
+%{_libdir}/libdux-qt-runtime.so.0
+%{_libdir}/libdux-qt-runtime.so.0.*
 %{_libdir}/libdux-qt-base.so.0
-%{_libdir}/libdux-qt-base.so.0.*
-%{_datadir}/dux-qt-base/
+%{_datadir}/dux-qt-runtime/
 
 %files devel
 %doc BUILD.md
-%{_includedir}/dux-qt-base/
-%{_libdir}/libdux-qt-base.so
-%{_libdir}/pkgconfig/dux-qt-base.pc
+%{_includedir}/dux-qt-runtime/
+%{_libdir}/libdux-qt-runtime.so
+%{_libdir}/pkgconfig/dux-qt-runtime.pc
 
 %changelog
 {{{ git_repo_changelog }}}

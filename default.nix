@@ -47,8 +47,8 @@
   withPolkit ? true,
   withNetworkManager ? true,
 }: stdenv.mkDerivation {
-  pname = "dux-qt-base${lib.optionalString debug "-debug"}";
-  version = builtins.head (builtins.match ".*project\\(dux-qt-base VERSION \"([^\"]+)\".*" (builtins.readFile ./CMakeLists.txt));
+  pname = "dux-qt-runtime${lib.optionalString debug "-debug"}";
+  version = builtins.head (builtins.match ".*project\\(dux-qt-runtime VERSION \"([^\"]+)\".*" (builtins.readFile ./CMakeLists.txt));
   src = nix-gitignore.gitignoreSource "/default.nix\n" ./.;
 
   outputs = [ "out" "dev" ];
@@ -88,7 +88,7 @@
   cmakeBuildType = if debug then "Debug" else "RelWithDebInfo";
 
   cmakeFlags = [
-    (lib.cmakeFeature "DISTRIBUTOR" "Nix Flake (dux-qt-base)")
+    (lib.cmakeFeature "DISTRIBUTOR" "Nix Flake (dux-qt-runtime)")
     (lib.cmakeBool "DISTRIBUTOR_DEBUGINFO_AVAILABLE" true)
     (lib.cmakeFeature "GIT_REVISION" gitRev)
     (lib.cmakeBool "CRASH_HANDLER" withCrashHandler)
@@ -105,14 +105,14 @@
   ];
 
   # How to get debuginfo in gdb from a release build:
-  # 1. build `dux-qt-base.debug`
-  # 2. set NIX_DEBUG_INFO_DIRS="<dux-qt-base.debug store path>/lib/debug"
+  # 1. build `dux-qt-runtime.debug`
+  # 2. set NIX_DEBUG_INFO_DIRS="<dux-qt-runtime.debug store path>/lib/debug"
   # 3. launch gdb / coredumpctl and debuginfo will work
   separateDebugInfo = !debug;
   dontStrip = debug;
 
   meta = with lib; {
-    homepage = "https://github.com/duxlabs-dev/dux-qt-base";
+    homepage = "https://github.com/duxlabs-dev/dux-qt-runtime";
     description = "Quickshell QML runtime as a shared library with a C entry point";
     license = licenses.lgpl3Only;
     platforms = platforms.linux;

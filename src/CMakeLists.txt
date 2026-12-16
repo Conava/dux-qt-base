@@ -1,16 +1,16 @@
 include(GNUInstallDirs)
 
 # Every module links into the `quickshell` target, so the target name stays
-# while the artifact becomes libdux-qt-base.so with a C entry point.
+# while the artifact becomes libdux-qt-runtime.so with a C entry point.
 qt_add_library(quickshell SHARED capi.cpp)
 
 set_target_properties(quickshell PROPERTIES
-	OUTPUT_NAME dux-qt-base
+	OUTPUT_NAME dux-qt-runtime
 	VERSION ${PROJECT_VERSION}
 	SOVERSION 0
 )
 
-target_compile_definitions(quickshell PRIVATE DQB_BUILD)
+target_compile_definitions(quickshell PRIVATE DQR_BUILD)
 
 target_include_directories(quickshell PUBLIC
 	$<BUILD_INTERFACE:${CMAKE_SOURCE_DIR}/include>
@@ -22,10 +22,10 @@ install(TARGETS quickshell
 	ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
 	RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
 )
-install(DIRECTORY ${CMAKE_SOURCE_DIR}/include/dux-qt-base DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+install(DIRECTORY ${CMAKE_SOURCE_DIR}/include/dux-qt-runtime DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
 
 # Type info for linters and editors only; the library loads its modules from compiled-in resources.
-set(QS_QML_TYPES_DIR ${CMAKE_INSTALL_FULL_DATADIR}/dux-qt-base/qml)
+set(QS_QML_TYPES_DIR ${CMAKE_INSTALL_FULL_DATADIR}/dux-qt-runtime/qml)
 set(QS_QML_TYPES_BUILD_DIR ${QT_QML_OUTPUT_DIRECTORY})
 file(RELATIVE_PATH QS_QML_TYPES_LIB_RELATIVE ${CMAKE_INSTALL_FULL_LIBDIR} ${QS_QML_TYPES_DIR})
 file(RELATIVE_PATH QS_QML_TYPES_PREFIX_RELATIVE ${CMAKE_INSTALL_PREFIX} ${QS_QML_TYPES_DIR})
@@ -37,20 +37,31 @@ endif()
 
 # Lint scripts find these dirs by the marker, however the path to them is spelled.
 file(MAKE_DIRECTORY ${QT_QML_OUTPUT_DIRECTORY})
-file(TOUCH ${QT_QML_OUTPUT_DIRECTORY}/.dux-qt-base)
+file(TOUCH ${QT_QML_OUTPUT_DIRECTORY}/.dux-qt-runtime)
 install(DIRECTORY ${QT_QML_OUTPUT_DIRECTORY}/
-	DESTINATION ${CMAKE_INSTALL_DATADIR}/dux-qt-base/qml
-	FILES_MATCHING PATTERN "qmldir" PATTERN "*.qmltypes" PATTERN "*.qml" PATTERN ".dux-qt-base"
+	DESTINATION ${CMAKE_INSTALL_DATADIR}/dux-qt-runtime/qml
+	FILES_MATCHING PATTERN "qmldir" PATTERN "*.qmltypes" PATTERN "*.qml" PATTERN ".dux-qt-runtime"
 )
 
-configure_file(${CMAKE_SOURCE_DIR}/dux-qt-base.pc.in ${CMAKE_BINARY_DIR}/dux-qt-base.pc @ONLY)
-install(FILES ${CMAKE_BINARY_DIR}/dux-qt-base.pc DESTINATION ${CMAKE_INSTALL_LIBDIR}/pkgconfig)
+configure_file(${CMAKE_SOURCE_DIR}/dux-qt-runtime.pc.in ${CMAKE_BINARY_DIR}/dux-qt-runtime.pc @ONLY)
+install(FILES ${CMAKE_BINARY_DIR}/dux-qt-runtime.pc DESTINATION ${CMAKE_INSTALL_LIBDIR}/pkgconfig)
 
 if (BUILD_EXECUTABLE)
-	qt_add_executable(dux-qt-base-bin main.cpp)
-	set_target_properties(dux-qt-base-bin PROPERTIES OUTPUT_NAME dux-qt-base)
-	target_link_libraries(dux-qt-base-bin PRIVATE quickshell)
-	install(TARGETS dux-qt-base-bin RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+	qt_add_executable(dux-qt-runtime-bin main.cpp)
+	set_target_properties(dux-qt-runtime-bin PROPERTIES OUTPUT_NAME dux-qt-runtime)
+	target_link_libraries(dux-qt-runtime-bin PRIVATE quickshell)
+	install(TARGETS dux-qt-runtime-bin RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+endif()
+
+if (DUX_QT_BASE_COMPAT)
+	add_library(dux-qt-base-compat SHARED capi_compat.c)
+	set_target_properties(dux-qt-base-compat PROPERTIES
+		OUTPUT_NAME dux-qt-base
+		AUTOMOC OFF
+		SOVERSION 0
+	)
+	target_link_libraries(dux-qt-base-compat PRIVATE quickshell)
+	install(TARGETS dux-qt-base-compat LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR} NAMELINK_SKIP)
 endif()
 
 add_subdirectory(build)
