@@ -11,18 +11,18 @@ jobs:
       matrix:
         include:
           - name: Archlinux
-            image: archlinux
+            image: ghcr.io/archlinux/archlinux:latest
             libdir: lib
             crash_handler: "ON"
           - name: Fedora
-            image: fedora:latest
+            image: quay.io/fedora/fedora:latest
             libdir: lib64
             crash_handler: "OFF"
     steps:
       - uses: actions/checkout@v4
 
       - name: Install dependencies (Arch)
-        if: matrix.image == 'archlinux'
+        if: matrix.name == 'Archlinux'
         run: |
           pacman --noconfirm --noprogressbar -Syu
           pacman --noconfirm --noprogressbar -S \
@@ -33,7 +33,7 @@ jobs:
             libpipewire pam polkit glib2
 
       - name: Install dependencies (Fedora)
-        if: matrix.image == 'fedora:latest'
+        if: matrix.name == 'Fedora'
         run: |
           dnf install -y \
             cmake gcc-c++ ninja-build pkgconfig \

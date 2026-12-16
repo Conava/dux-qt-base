@@ -82,11 +82,11 @@ jobs:
         include:
           - arch: x86_64
             runner: ubuntu-latest
-            image: archlinux:base-devel
+            image: ghcr.io/archlinux/archlinux:base-devel
           # Arch Linux ARM ships its own Qt builds; menci/archlinuxarm is rebuilt daily from its repos
           - arch: aarch64
             runner: ubuntu-24.04-arm
-            image: menci/archlinuxarm:base-devel
+            image: ghcr.io/menci/archlinuxarm:base-devel
     steps:
       - name: Install dependencies
         run: |
