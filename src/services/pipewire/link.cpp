@@ -179,6 +179,7 @@ void PwLinkGroup::onLinkRemoved(QObject* object) {
 		delete this;
 	} else if (link == this->trackedLink) {
 		this->trackedLink = *this->links.begin();
+		this->trackedLink->ref();
 		QObject::connect(this->trackedLink, &PwLink::stateChanged, this, &PwLinkGroup::stateChanged);
 		emit this->stateChanged();
 	}
