@@ -1,4 +1,5 @@
 #include "host.hpp"
+#include <utility>
 
 #include <qcontainerfwd.h>
 #include <qdbusconnection.h>
@@ -141,14 +142,15 @@ void StatusNotifierHost::onWatcherRegistered() { this->connectToWatcher(); }
 void StatusNotifierHost::onWatcherUnregistered() {
 	qCDebug(logStatusNotifierHost) << "Unregistering StatusNotifierItems from old watcher";
 
-	for (auto [service, item]: this->mItems.asKeyValueRange()) {
+	// Handlers may read items() while they are deleted.
+	const auto items = std::exchange(this->mItems, {});
+
+	for (auto [service, item]: items.asKeyValueRange()) {
 		emit this->itemUnregistered(item);
 		delete item;
 		qCDebug(logStatusNotifierHost).noquote()
 		    << "Unregistered StatusNotifierItem" << service << "from host";
 	}
-
-	this->mItems.clear();
 }
 
 void StatusNotifierHost::onWatcherOwnerChanged(
