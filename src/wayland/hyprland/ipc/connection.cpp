@@ -17,6 +17,7 @@
 #include <qobject.h>
 #include <qproperty.h>
 #include <qqml.h>
+#include <qscopeguard.h>
 #include <qtenvironmentvariables.h>
 #include <qtimer.h>
 #include <qtmetamacros.h>
@@ -576,6 +577,7 @@ void HyprlandIpc::onEvent(HyprlandIpcEvent* event) {
 
 		if (!existed) {
 			this->mToplevels.insertObject(toplevel);
+			this->resolvePendingActiveToplevel(toplevel);
 			qCDebug(logHyprlandIpc) << "New toplevel created with address" << windowAddress << ", title"
 			                        << windowTitle << ", workspace" << workspaceName;
 		}
@@ -587,6 +589,7 @@ void HyprlandIpc::onEvent(HyprlandIpcEvent* event) {
 		if (!ok) return;
 
 		if (this->requestingToplevels) this->closedDuringToplevelRequest.insert(windowAddress);
+		if (this->pendingActiveAddress == windowAddress) this->pendingActiveAddress = 0;
 
 		const auto& mList = this->mToplevels.valueList();
 		auto toplevelIter = std::ranges::find_if(mList, [&](HyprlandToplevel* m) {
@@ -666,6 +669,9 @@ void HyprlandIpc::onEvent(HyprlandIpcEvent* event) {
 
 		if (!ok) return;
 
+		this->activeWindowEvents++;
+		this->pendingActiveAddress = 0;
+
 		// Did not observe "activewindowv2" event before "openwindow",
 		// but better safe than sorry, so create if missing.
 		auto* toplevel = this->findToplevelByAddress(windowAddress, true);
@@ -728,11 +734,22 @@ HyprlandWorkspace* HyprlandIpc::findWorkspaceByName(
 }
 
 void HyprlandIpc::refreshWorkspaces(bool canCreate) {
-	if (this->requestingWorkspaces) return;
+	if (this->requestingWorkspaces) {
+		// The pending reply can predate whatever asked for this refresh.
+		this->rerunWorkspaces = true;
+		this->rerunWorkspacesCanCreate |= canCreate;
+		return;
+	}
+
 	this->requestingWorkspaces = true;
 
 	this->makeRequest("j/workspaces", [this, canCreate](bool success, const QByteArray& resp) {
 		this->requestingWorkspaces = false;
+		auto rerun = qScopeGuard([this] {
+			if (!std::exchange(this->rerunWorkspaces, false)) return;
+			this->refreshWorkspaces(std::exchange(this->rerunWorkspacesCanCreate, false));
+		});
+
 		if (!success) return;
 
 		qCDebug(logHyprlandIpc) << "Parsing workspaces response";
@@ -813,13 +830,18 @@ HyprlandToplevel* HyprlandIpc::findToplevelByAddress(quint64 address, bool creat
 		toplevel = new HyprlandToplevel(this);
 		toplevel->updateInitial(address, "", "");
 		this->mToplevels.insertObject(toplevel);
+		this->resolvePendingActiveToplevel(toplevel);
 	}
 
 	return toplevel;
 }
 
 void HyprlandIpc::refreshToplevels() {
-	if (this->requestingToplevels) return;
+	if (this->requestingToplevels) {
+		this->rerunToplevels = true;
+		return;
+	}
+
 	this->requestingToplevels = true;
 
 	// The reply can predate toplevels created by events while it is pending, so only prune known ones.
@@ -831,6 +853,10 @@ void HyprlandIpc::refreshToplevels() {
 	this->makeRequest("j/clients", [this, knownAddresses](bool success, const QByteArray& resp) {
 		this->requestingToplevels = false;
 		const auto closed = std::exchange(this->closedDuringToplevelRequest, {});
+		auto rerun = qScopeGuard([this] {
+			if (std::exchange(this->rerunToplevels, false)) this->refreshToplevels();
+		});
+
 		if (!success) return;
 
 		qCDebug(logHyprlandIpc) << "Parsing j/clients response";
@@ -869,6 +895,7 @@ void HyprlandIpc::refreshToplevels() {
 			if (!exists) {
 				qCDebug(logHyprlandIpc) << "New toplevel created with address" << address;
 				this->mToplevels.insertObject(toplevel);
+				this->resolvePendingActiveToplevel(toplevel);
 			}
 
 			auto* workspace = toplevel->bindableWorkspace().value();
@@ -901,16 +928,43 @@ void HyprlandIpc::refreshToplevels() {
 }
 
 void HyprlandIpc::refreshActiveToplevel() {
-	this->makeRequest("j/activewindow", [this](bool success, const QByteArray& resp) {
+	const auto events = this->activeWindowEvents;
+
+	this->makeRequest("j/activewindow", [this, events](bool success, const QByteArray& resp) {
 		if (!success) return;
 
-		const auto object = QJsonDocument::fromJson(resp).object();
+		// A focus event handled while this was pending is newer than the reply.
+		if (this->activeWindowEvents != events) return;
+
+		auto error = QJsonParseError();
+		const auto object = QJsonDocument::fromJson(resp, &error).object();
+		if (error.error != QJsonParseError::NoError) return;
+
 		auto ok = false;
 		const auto address = object.value("address").toString().toULongLong(&ok, 16);
+		this->pendingActiveAddress = 0;
 
 		// The reply is empty when no window is focused.
-		this->bActiveToplevel = ok ? this->findToplevelByAddress(address, true) : nullptr;
+		if (!ok) {
+			this->bActiveToplevel = nullptr;
+			return;
+		}
+
+		// Creating it here could revive a window closed after the reply was sent.
+		auto* toplevel = this->findToplevelByAddress(address, false);
+		if (!toplevel) {
+			this->pendingActiveAddress = address;
+			return;
+		}
+
+		this->bActiveToplevel = toplevel;
 	});
+}
+
+void HyprlandIpc::resolvePendingActiveToplevel(HyprlandToplevel* toplevel) {
+	if (this->pendingActiveAddress == 0 || toplevel->address() != this->pendingActiveAddress) return;
+	this->pendingActiveAddress = 0;
+	this->bActiveToplevel = toplevel;
 }
 
 HyprlandMonitor*
@@ -966,11 +1020,21 @@ void HyprlandIpc::onFocusedMonitorDestroyed() {
 }
 
 void HyprlandIpc::refreshMonitors(bool canCreate) {
-	if (this->requestingMonitors) return;
+	if (this->requestingMonitors) {
+		this->rerunMonitors = true;
+		this->rerunMonitorsCanCreate |= canCreate;
+		return;
+	}
+
 	this->requestingMonitors = true;
 
 	this->makeRequest("j/monitors", [this, canCreate](bool success, const QByteArray& resp) {
 		this->requestingMonitors = false;
+		auto rerun = qScopeGuard([this] {
+			if (!std::exchange(this->rerunMonitors, false)) return;
+			this->refreshMonitors(std::exchange(this->rerunMonitorsCanCreate, false));
+		});
+
 		if (!success) return;
 
 		this->monitorsRequested = true;

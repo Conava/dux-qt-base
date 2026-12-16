@@ -138,6 +138,7 @@ private:
 
 	void onEvent(HyprlandIpcEvent* event);
 	void refreshActiveToplevel();
+	void resolvePendingActiveToplevel(HyprlandToplevel* toplevel);
 
 	static bool compareWorkspaces(HyprlandWorkspace* a, HyprlandWorkspace* b);
 
@@ -152,6 +153,14 @@ private:
 	bool requestingMonitors = false;
 	bool requestingWorkspaces = false;
 	bool requestingToplevels = false;
+	bool rerunMonitors = false;
+	bool rerunMonitorsCanCreate = false;
+	bool rerunWorkspaces = false;
+	bool rerunWorkspacesCanCreate = false;
+	bool rerunToplevels = false;
+	// Focus reported by j/activewindow before its toplevel exists.
+	quint64 pendingActiveAddress = 0;
+	quint64 activeWindowEvents = 0;
 	// The j/clients reply can predate a closewindow already handled, and must not recreate it.
 	QSet<quint64> closedDuringToplevelRequest;
 	bool monitorsRequested = false;
