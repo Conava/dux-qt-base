@@ -3,9 +3,9 @@
 #include <utility>
 
 #include <qdir.h>
-#include <qhash.h>
 #include <qlist.h>
 #include <qlogging.h>
+#include <qmap.h>
 #include <qobject.h>
 #include <qprocess.h>
 #include <qqmlinfo.h>
@@ -94,9 +94,9 @@ void Process::onGlobalWorkingDirectoryChanged() {
 	}
 }
 
-QHash<QString, QVariant> Process::environment() const { return this->mEnvironment; }
+QVariantMap Process::environment() const { return this->mEnvironment; }
 
-void Process::setEnvironment(QHash<QString, QVariant> environment) {
+void Process::setEnvironment(QVariantMap environment) {
 	if (environment == this->mEnvironment) return;
 	this->mEnvironment = std::move(environment);
 	emit this->environmentChanged();

@@ -3,8 +3,8 @@
 #include <utility>
 
 #include <qcontainerfwd.h>
-#include <qhash.h>
 #include <qlist.h>
+#include <qmap.h>
 #include <qprocess.h>
 #include <qqmlintegration.h>
 #include <qvariant.h>
@@ -13,7 +13,7 @@ namespace qs::io::process {
 
 class ProcessContext {
 	Q_PROPERTY(QList<QString> command MEMBER command WRITE setCommand);
-	Q_PROPERTY(QVariantHash environment MEMBER environment WRITE setEnvironment);
+	Q_PROPERTY(QVariantMap environment MEMBER environment WRITE setEnvironment);
 	Q_PROPERTY(bool clearEnvironment MEMBER clearEnvironment WRITE setClearEnvironment);
 	Q_PROPERTY(QString workingDirectory MEMBER workingDirectory WRITE setWorkingDirectory);
 	Q_PROPERTY(bool unbindStdout MEMBER unbindStdout WRITE setUnbindStdout);
@@ -32,7 +32,7 @@ public:
 		this->commandSet = true;
 	}
 
-	void setEnvironment(QHash<QString, QVariant> environment) {
+	void setEnvironment(QVariantMap environment) {
 		this->environment = std::move(environment);
 		this->environmentSet = true;
 	}
@@ -50,7 +50,7 @@ public:
 	void setUnbindStdout(bool unbindStdout) { this->unbindStdout = unbindStdout; }
 
 	QList<QString> command;
-	QHash<QString, QVariant> environment;
+	QVariantMap environment;
 	bool clearEnvironment = false;
 	QString workingDirectory;
 
@@ -65,7 +65,7 @@ public:
 void setupProcessEnvironment(
     QProcess* process,
     bool clear,
-    const QHash<QString, QVariant>& envChanges
+    const QVariantMap& envChanges
 );
 
 } // namespace qs::io::process

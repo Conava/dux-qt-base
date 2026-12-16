@@ -1,7 +1,7 @@
 #include "processcore.hpp"
 
 #include <qcontainerfwd.h>
-#include <qhash.h>
+#include <qmap.h>
 #include <qprocess.h>
 #include <qvariant.h>
 
@@ -12,7 +12,7 @@ namespace qs::io::process {
 void setupProcessEnvironment(
     QProcess* process,
     bool clear,
-    const QHash<QString, QVariant>& envChanges
+    const QVariantMap& envChanges
 ) {
 	const auto& sysenv = qs::Common::INITIAL_ENVIRONMENT;
 	auto env = clear ? QProcessEnvironment() : sysenv;
