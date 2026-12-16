@@ -30,6 +30,19 @@ Cherry-picked 2026-11-27, without their changelog hunks:
 - #1421 `hyprland/ipc: expose workspace type` (head `f0bf98c8`)
 - #1422 `hyprland/ipc: expose specialWorkspace on HyprlandMonitor` (head `f7f96b98`)
 
+Cherry-picked 2026-12-16, without their changelog hunks:
+
+- #1617 `service/notifications: don't reuse ids across server restarts`
+- #1554 `service/tray: fix duplicated tray items after the watcher service changes owner` (host commit only, our watcher never allows its name to be replaced)
+- #1603 `wm: update projection screens when qt screens resolve late`
+- #1460 `service/pipewire: skip binding objects during registry teardown` (over #1470, which zeroes the id before `destroying` and leaves `PwLinkGroup` holding a deleted link)
+- #1538 `hyprland/ipc: use deleteLater for request socket` (releases the socket before the callback, as the error path does)
+- #1465 `hyprland/ipc: don't preemptively create toplevel on windowtitlev2`
+- #1560 `hyprland/ipc: reconnect event socket after it is closed` (j/clients replies that fail to parse no longer prune every toplevel)
+- #1490 `hyprland/ipc: don't bring back windows that already closed`
+- #1442 `window: release stray item references to a window before deleting it` (gated to Qt below 6.12.2, which carries the QTBUG-152100 fix, and run in `disownWindow` so reload adoption is covered too)
+- #1256 `service/pam: tie helper lifetime to the shell`
+
 Reworked rather than cherry-picked:
 
 - #899 `wayland/window: add WaylandWindow attached object for overriding App ID`: its app id code backs `FloatingWindow.appId` instead of a `WaylandWindow` attached type, so the property also works on X11.
