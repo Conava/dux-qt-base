@@ -85,12 +85,16 @@ void PamContext::startConversation() {
 		}
 	}
 
-	this->conversation = new PamConversation(this);
-	QObject::connect(this->conversation, &PamConversation::completed, this, &PamContext::onCompleted);
-	QObject::connect(this->conversation, &PamConversation::error, this, &PamContext::onError);
-	QObject::connect(this->conversation, &PamConversation::message, this, &PamContext::onMessage);
+	auto* conversation = new PamConversation(this);
+	this->conversation = conversation;
+	QObject::connect(conversation, &PamConversation::completed, this, &PamContext::onCompleted);
+	QObject::connect(conversation, &PamConversation::error, this, &PamContext::onError);
+	QObject::connect(conversation, &PamConversation::message, this, &PamContext::onMessage);
 	emit this->activeChanged();
-	this->conversation->start(this->mConfigDirectory, this->mConfig, user);
+
+	// An activeChanged handler may abort or replace the conversation.
+	if (this->conversation != conversation) return;
+	conversation->start(this->mConfigDirectory, this->mConfig, user);
 }
 
 void PamContext::abortConversation() {
