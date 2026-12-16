@@ -341,6 +341,9 @@ void SceneDamageTracker::setFrame(const QSize& size, qreal scale, const QColor& 
 }
 
 void SceneDamageTracker::nodeChanged(QSGNode* node, QSGNode::DirtyState state) {
+	// QSGRhiLayer::grab() marks the layer's root to refresh its own renderer; this scene is unchanged.
+	if (state == QSGNode::DirtyForceUpdate) return;
+
 	// Capture old bounds now, before an ancestor's transform can change later in the sync.
 	if (this->subtrees.contains(node)) this->addDamage(this->windowRect(node));
 	if (state.testFlag(QSGNode::DirtyNodeRemoved)) {
