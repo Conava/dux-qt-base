@@ -31,7 +31,7 @@ makedepends=(cli11
              vulkan-headers
              wayland-protocols)
 optdepends=('qt6-svg: svg images and icons')
-provides=(libdux-qt-runtime.so libdux-qt-base.so "dux-qt-base=$pkgver")
+provides=(libdux-qt-runtime.so "dux-qt-base=$pkgver")
 conflicts=("$pkgname-git" "$pkgname-bin" dux-qt-base dux-qt-base-git dux-qt-base-bin)
 replaces=(dux-qt-base)
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")

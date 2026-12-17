@@ -65,8 +65,6 @@ jobs:
       - name: Check installed files
         run: |
           test -f dest/usr/${{ matrix.libdir }}/libdux-qt-runtime.so.0
-          test -f dest/usr/${{ matrix.libdir }}/libdux-qt-base.so.0
-          test ! -e dest/usr/${{ matrix.libdir }}/libdux-qt-base.so
           test -f dest/usr/${{ matrix.libdir }}/pkgconfig/dux-qt-runtime.pc
           test -f dest/usr/include/dux-qt-runtime/dux_qt_runtime.h
           PKG_CONFIG_SYSROOT_DIR="$PWD/dest" PKG_CONFIG_LIBDIR="$PWD/dest/usr/${{ matrix.libdir }}/pkgconfig" \

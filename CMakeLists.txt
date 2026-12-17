@@ -58,7 +58,6 @@ boption(ASAN "ASAN (dev)" OFF) # note: better output with gcc than clang
 boption(FRAME_POINTERS "Keep Frame Pointers (dev)" ${ASAN})
 
 boption(USE_JEMALLOC "Use jemalloc" OFF)
-boption(DUX_QT_BASE_COMPAT "dux-qt-base compat library" ${UNIX_DESKTOP})
 boption(CRASH_HANDLER "Crash Handling" ${UNIX_DESKTOP})
 boption(SOCKETS "Unix Sockets" ON)
 boption(WAYLAND "Wayland" ${UNIX_DESKTOP})

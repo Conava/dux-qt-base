@@ -53,17 +53,6 @@ if (BUILD_EXECUTABLE)
 	install(TARGETS dux-qt-runtime-bin RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 endif()
 
-if (DUX_QT_BASE_COMPAT)
-	add_library(dux-qt-base-compat SHARED capi_compat.c)
-	set_target_properties(dux-qt-base-compat PROPERTIES
-		OUTPUT_NAME dux-qt-base
-		AUTOMOC OFF
-		SOVERSION 0
-	)
-	target_link_libraries(dux-qt-base-compat PRIVATE quickshell)
-	install(TARGETS dux-qt-base-compat LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR} NAMELINK_SKIP)
-endif()
-
 add_subdirectory(build)
 target_link_libraries(quickshell PRIVATE quickshell-build)
 add_subdirectory(launch)

@@ -119,10 +119,9 @@ functions.
 
 ## Renamed from dux-qt-base
 
-This library was `dux-qt-base` with `dqb_*` functions. Linux and BSD builds also
-install `libdux-qt-base.so.0`, which exports the old `dqb_*` names and forwards
-them to `dqr_*`, so apps built before the rename still load. Build with
-`-DDUX_QT_BASE_COMPAT=OFF` to leave it out.
+This library was `dux-qt-base` with `dqb_*` functions. The `dux-qt-runtime`
+packages provide and replace `dux-qt-base`, so apps built before the rename
+need a rebuild against `libdux-qt-runtime`.
 
 ## Windows and macOS
 

@@ -87,7 +87,6 @@ use `#cgo pkg-config: dux-qt-runtime`.
 %doc README.md UPSTREAM.md changelog/v%{tag}.md
 %{_libdir}/libdux-qt-runtime.so.0
 %{_libdir}/libdux-qt-runtime.so.0.*
-%{_libdir}/libdux-qt-base.so.0
 %{_datadir}/dux-qt-runtime/
 
 %files devel

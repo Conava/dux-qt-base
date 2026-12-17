@@ -128,7 +128,7 @@ jobs:
             - Threads: render thread and GUI thread touching the same data without a lock or atomic, queued connections carrying pointers that can die first, GUI objects created or deleted off the GUI thread.
             - Idle cost: the shells using this library run 24/7. Timers, polling or per-frame work that keeps running while nothing changes or nothing is visible.
             - QML API: a renamed or removed QML type, property, signal or invokable, or a changed signature or default, breaks the dux shells. A Q_PROPERTY without a NOTIFY, or a setter that emits its change signal when the value didn't change.
-            - Contract drift: the C API (include/dux-qt-runtime/, src/capi.cpp, src/capi_compat.c, dux-qt-runtime.pc.in) and SOVERSION out of step with each other, or the same behaviour implemented separately for Wayland and X11 that can disagree.
+            - Contract drift: the C API (include/dux-qt-runtime/, src/capi.cpp, dux-qt-runtime.pc.in) and SOVERSION out of step with each other, or the same behaviour implemented separately for Wayland and X11 that can disagree.
             - Security: command injection, unsafe file or socket permissions, PAM and polkit errors treated as success, secrets in code.
             - Fork bookkeeping: a cherry-picked upstream PR not listed under its section in UPSTREAM.md.
 

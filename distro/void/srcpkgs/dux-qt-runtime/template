@@ -15,6 +15,7 @@ makedepends="qt6-base-private-devel qt6-declarative-private-devel
  wayland-protocols libxcb-devel libxkbcommon-devel pipewire-devel pam-devel
  polkit-devel glib-devel libdrm-devel MesaLib-devel Vulkan-Headers"
 depends="qt6-wayland"
+provides="dux-qt-base-${version}_${revision}"
 replaces="dux-qt-base>=0"
 short_desc="Quickshell QML runtime as a shared library with a C entry point"
 maintainer="AvengeMedia <AvengeMedia.US@gmail.com>"
@@ -31,6 +32,7 @@ post_install() {
 
 dux-qt-runtime-devel_package() {
 	depends="${sourcepkg}>=${version}_${revision} pkg-config"
+	provides="dux-qt-base-devel-${version}_${revision}"
 	replaces="dux-qt-base-devel>=0"
 	short_desc+=" - development files"
 	pkg_install() {

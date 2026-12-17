@@ -13,8 +13,6 @@ executable: consumers link `libdux-qt-runtime.so` and call `dqr_main()` from
 - `<prefix>/include/dux-qt-runtime/dux_qt_runtime.h`
 - `<datadir>/dux-qt-runtime/qml/`, the `Quickshell` modules' `qmldir`, `.qmltypes`
   and `.qml` files (pkg-config variable `qmldir`)
-- `<libdir>/libdux-qt-base.so.0`, a compat library for apps built against the
-  old name, see below
 
 QML modules are compiled into the library, so the files under `qml/` are type
 information for qmllint and qmlls only, and are never loaded at runtime. They
@@ -27,7 +25,7 @@ package. No desktop or icon files land on
 disk. Drop any `INSTALL_QML_PREFIX` or `INSTALL_QMLDIR` flags carried over from
 a quickshell recipe, they no longer do anything.
 
-Split packages as runtime (`.so.0`, `.so.<version>`, `libdux-qt-base.so.0`)
+Split packages as runtime (`.so.0`, `.so.<version>`)
 and dev (`.so` symlink, `.pc`, header). Maintained recipes for Arch, Fedora,
 openSUSE, Debian, Ubuntu and Void live in
 [dux-repo](https://github.com/duxlabs-dev/dux-repo), Nix uses `default.nix`.
@@ -42,13 +40,9 @@ Set `-DCMAKE_INSTALL_LIBDIR` explicitly (`lib`, `lib64`, or the multiarch
 triplet dir); the `.pc` file is generated from it.
 
 ### Renamed from dux-qt-base
-The library was called `libdux-qt-base` with `dqb_*` symbols. With
-`DUX_QT_BASE_COMPAT` (default `ON` on Linux and the BSDs) the build also
-installs `libdux-qt-base.so.0`, which links `libdux-qt-runtime.so.0` and
-forwards `dqb_main`, `dqb_version` and `dqb_git_revision` to the `dqr_*`
-functions, so apps built against the old name keep running until they are
-rebuilt. It has no header, `.pc` or `.so` symlink. Ship it in the runtime
-package, and have that package provide, obsolete or replace `dux-qt-base`.
+The library was called `libdux-qt-base` with `dqb_*` symbols. The runtime
+package should provide and replace `dux-qt-base`, and the dev package
+`dux-qt-base-devel` (or `-dev`).
 
 `CRASH_HANDLER` is on by default on Linux and needs `cpptrace`. Package it
 with the crash handler wherever the distribution has cpptrace, and pass

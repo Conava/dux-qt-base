@@ -119,7 +119,6 @@ jobs:
           DESTDIR="$PWD/dest" cmake --install build
           # makepkg strips at package time anyway; keep the asset small
           find dest -name 'libdux-qt-*.so.*' -type f -exec strip --strip-unneeded {} +
-          test -f dest/usr/lib/libdux-qt-base.so.0
 
       - name: Package
         id: package
