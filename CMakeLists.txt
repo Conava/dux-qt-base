@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(dux-qt-runtime VERSION "0.4.83" LANGUAGES CXX C)
+project(dux-qt-runtime VERSION "0.4.84" LANGUAGES CXX C)
 
 set(UNRELEASED_FEATURES)
 
