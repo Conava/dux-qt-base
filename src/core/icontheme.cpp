@@ -1,5 +1,6 @@
 #include "icontheme.hpp"
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <utility>
 
@@ -7,6 +8,7 @@
 #include <qcontainerfwd.h>
 #include <qcoreapplication.h>
 #include <qcoreevent.h>
+#include <qdeadlinetimer.h>
 #include <qdir.h>
 #include <qdiriterator.h>
 #include <qfile.h>
@@ -49,7 +51,11 @@ constexpr qint64 PREFERRED_RASTER_SIZE = 384;
 constexpr qint64 LARGEST_RANKED_SIZE = 16384;
 // Bounds size * scale.
 constexpr qint64 LARGEST_SEGMENT_NUMBER = 65536;
+// Folders that link to each other are reachable by a factorial number of paths.
+constexpr int MAX_WALKS_PER_LINK_TARGET = 32;
 constexpr auto RESCAN_DELAY = std::chrono::seconds(2);
+// Application directories can change every few seconds without any icon changing.
+constexpr auto UNCHANGED_RESCAN_DELAY = std::chrono::seconds(30);
 
 struct ScanDirs {
 	// Theme directories, the theme's own before its parents'.
@@ -76,13 +82,17 @@ QStringList inheritedThemes(const QString& indexPath) {
 	return {};
 }
 
+bool isThemeName(const QString& name) {
+	return !name.isEmpty() && name != "." && name != ".." && !name.contains('/');
+}
+
 QStringList searchDirs(const QString& theme, const QStringList& baseDirs) {
 	auto themes = QStringList();
 	auto queue = QStringList(theme);
 
 	while (!queue.isEmpty()) {
 		const auto current = queue.takeFirst();
-		if (current.isEmpty() || themes.contains(current)) continue;
+		if (!isThemeName(current) || themes.contains(current)) continue;
 		themes.append(current);
 
 		for (const auto& base: baseDirs) {
@@ -262,30 +272,41 @@ void addFile(ScanResult& result, const QString& path, qint64 directoryScore) {
 	result.files.insert(key, path);
 }
 
-// Walks directories the way find -L does: links are followed, so a directory is scanned under
-// every path that reaches it, and one that contains itself is skipped.
+// Walks directories much like find -L does: links are followed, so a directory is scanned under
+// the paths that reach it, up to a limit, and one that contains itself is skipped.
 struct Scan {
-	explicit Scan(const ScanDirs& dirs): dirs(dirs) {}
+	explicit Scan(const ScanDirs& dirs, const std::atomic_bool& cancelled)
+	    : dirs(dirs)
+	    , cancelled(cancelled) {}
 
 	const ScanDirs& dirs;
+	const std::atomic_bool& cancelled;
 	ScanResult result;
 	QStringList ancestors;
+	QHash<QString, int> linkWalks;
 
-	void directory(const QString& path, const QStringList& suffixes, bool recursive) {
+	void root(const QString& path, const QStringList& suffixes, bool recursive) {
+		this->linkWalks.clear();
+		this->directory(path, suffixes, recursive, false);
+	}
+
+	void directory(const QString& path, const QStringList& suffixes, bool recursive, bool linked) {
+		if (this->cancelled) return;
 		const auto canonical = QFileInfo(path).canonicalFilePath();
 		if (canonical.isEmpty() || this->ancestors.contains(canonical)) return;
+		if (linked && ++this->linkWalks[canonical] > MAX_WALKS_PER_LINK_TARGET) return;
 		this->ancestors.append(canonical);
 
 		const auto scores = directoryScores(path + '/', this->dirs);
 		const auto filters = QDir::Dirs | QDir::Files | QDir::Hidden | QDir::NoDotAndDotDot;
 		auto iter = QDirIterator(path, filters);
 
-		while (iter.hasNext()) {
+		while (iter.hasNext() && !this->cancelled) {
 			const auto entry = iter.next();
 			const auto info = iter.fileInfo();
 
 			if (info.isDir()) {
-				if (recursive) this->directory(entry, suffixes, recursive);
+				if (recursive) this->directory(entry, suffixes, recursive, info.isSymLink());
 				continue;
 			}
 
@@ -309,10 +330,10 @@ IconThemeScanner::IconThemeScanner(IconThemeIndex* index, QString theme)
 
 void IconThemeScanner::run() {
 	const auto dirs = scanDirs(this->theme);
-	auto scan = Scan(dirs);
+	auto scan = Scan(dirs, this->index->scanCancelled);
 
-	for (const auto& dir: dirs.search) scan.directory(dir, {"svg", "svgz", "png"}, true);
-	for (const auto& dir: dirs.loose) scan.directory(dir, {"svg", "svgz", "png", "xpm"}, false);
+	for (const auto& dir: dirs.search) scan.root(dir, {"svg", "svgz", "png"}, true);
+	for (const auto& dir: dirs.loose) scan.root(dir, {"svg", "svgz", "png", "xpm"}, false);
 
 	QMetaObject::invokeMethod(
 	    this->index,
@@ -325,7 +346,6 @@ void IconThemeScanner::run() {
 
 IconThemeIndex::IconThemeIndex() {
 	this->rescanTimer.setSingleShot(true);
-	this->rescanTimer.setInterval(RESCAN_DELAY);
 	QObject::connect(&this->rescanTimer, &QTimer::timeout, this, &IconThemeIndex::scan);
 
 	// The index is never destroyed, so the application cannot be left with a dead filter.
@@ -403,6 +423,9 @@ QString IconThemeIndex::file(const QString& icon) {
 void IconThemeIndex::index(const QString& theme) {
 	if (this->started && theme == this->indexedTheme) return;
 	this->indexedTheme = theme;
+	this->scanCancelled = true;
+	this->rescanTimer.stop();
+	this->unchangedUntil = QDeadlineTimer();
 
 	if (!this->started) {
 		this->started = true;
@@ -421,7 +444,11 @@ void IconThemeIndex::index(const QString& theme) {
 // Installing an application usually installs its icons. The first index is still scanning
 // when the desktop entries first load.
 void IconThemeIndex::onApplicationsChanged() {
-	if (this->mRevision != 0) this->rescanTimer.start();
+	if (this->mRevision == 0) return;
+	const auto unchanged = std::chrono::ceil<std::chrono::milliseconds>(
+	    this->unchangedUntil.remainingTimeAsDuration()
+	);
+	this->rescanTimer.start(std::max<std::chrono::milliseconds>(RESCAN_DELAY, unchanged));
 }
 
 void IconThemeIndex::scan() {
@@ -433,6 +460,7 @@ void IconThemeIndex::scan() {
 	qCDebug(logIconTheme) << "Scanning icon theme" << this->indexedTheme;
 	this->scanInProgress = true;
 	this->scanQueued = false;
+	this->scanCancelled = false;
 	auto* scanner = new IconThemeScanner(this, this->indexedTheme);
 	QThreadPool::globalInstance()->start(scanner);
 }
@@ -440,9 +468,12 @@ void IconThemeIndex::scan() {
 void IconThemeIndex::onScanCompleted(const QString& theme, QHash<QString, QString> files) {
 	this->scanInProgress = false;
 
-	// A scan of a theme that was replaced meanwhile left scanQueued set.
-	const auto current = theme == this->indexedTheme;
-	if (current && (this->mRevision == 0 || files != this->files)) {
+	// A cancelled scan is partial, even if its theme was set again since. It left scanQueued set.
+	const auto current = !this->scanCancelled && theme == this->indexedTheme;
+	const auto changed = this->mRevision == 0 || files != this->files;
+	if (current && !changed) this->unchangedUntil = QDeadlineTimer(UNCHANGED_RESCAN_DELAY);
+
+	if (current && changed) {
 		qCDebug(logIconTheme) << "Indexed" << files.size() << "icons of" << theme;
 		this->files = std::move(files);
 		this->mRevision++;

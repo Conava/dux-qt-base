@@ -242,7 +242,7 @@ public:
 
 	void run() override;
 	// clang-format off
-	void scanDirectory(const QDir& dir, const QString& idPrefix, QList<ParsedDesktopEntryData>& entries);
+	void scanDirectory(const QDir& dir, const QString& idPrefix, QStringList ancestors, QList<ParsedDesktopEntryData>& entries);
 	// clang-format on
 
 private:

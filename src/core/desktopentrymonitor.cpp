@@ -81,7 +81,8 @@ bool DesktopEntryMonitor::watchRestoredPaths() {
 	for (const auto& path: DesktopEntryManager::desktopPaths()) {
 		if (watched.contains(path) || !QDir(path).exists()) continue;
 		this->scanAndWatch(path);
-		restored = true;
+		// A directory that cannot be watched would otherwise count as restored on every event.
+		restored = restored || this->watcher.directories().contains(path);
 	}
 
 	return restored;

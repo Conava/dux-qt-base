@@ -1,6 +1,9 @@
 #pragma once
 
+#include <atomic>
+
 #include <qcoreevent.h>
+#include <qdeadlinetimer.h>
 #include <qhash.h>
 #include <qobject.h>
 #include <qrunnable.h>
@@ -66,9 +69,13 @@ private:
 	QHash<QString, QString> files;
 	qint32 mRevision = 0;
 	QTimer rescanTimer;
+	// Runs while the last scan found nothing new.
+	QDeadlineTimer unchangedUntil;
 	bool started = false;
 	bool scanInProgress = false;
 	bool scanQueued = false;
+	// Read by the running scanner. Only one runs at a time.
+	std::atomic_bool scanCancelled = false;
 
 	friend class IconThemeScanner;
 

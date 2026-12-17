@@ -24,6 +24,8 @@ private slots:
 	void setsTheme();
 	void ranksFiles_data(); // NOLINT(readability-identifier-naming)
 	static void ranksFiles();
+	void indexesCrossLinkedFolders();
+	void dropsCancelledScan();
 	void drawsRequestedPixels();
 	void drawsDefaultSize();
 

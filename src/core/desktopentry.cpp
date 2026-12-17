@@ -359,7 +359,7 @@ void DesktopEntryScanner::run() {
 		auto file = QFileInfo(path);
 		if (!file.isDir()) continue;
 
-		this->scanDirectory(QDir(path), QString(), scanResults);
+		this->scanDirectory(QDir(path), QString(), {}, scanResults);
 	}
 
 	QMetaObject::invokeMethod(
@@ -373,14 +373,19 @@ void DesktopEntryScanner::run() {
 void DesktopEntryScanner::scanDirectory(
     const QDir& dir,
     const QString& idPrefix,
+    QStringList ancestors,
     QList<ParsedDesktopEntryData>& entries
 ) {
+	const auto canonical = dir.canonicalPath();
+	if (ancestors.contains(canonical)) return;
+	ancestors.append(canonical);
+
 	auto dirEntries = dir.entryInfoList(QDir::Dirs | QDir::Files | QDir::NoDotAndDotDot);
 
 	for (auto& entry: dirEntries) {
 		if (entry.isDir()) {
 			auto subdirPrefix = idPrefix.isEmpty() ? entry.fileName() : idPrefix + '-' + entry.fileName();
-			this->scanDirectory(QDir(entry.absoluteFilePath()), subdirPrefix, entries);
+			this->scanDirectory(QDir(entry.absoluteFilePath()), subdirPrefix, ancestors, entries);
 		} else if (entry.isFile()) {
 			auto path = entry.filePath();
 			if (!path.endsWith(".desktop")) {

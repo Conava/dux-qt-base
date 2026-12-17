@@ -403,6 +403,55 @@ void TestIconTheme::ranksFiles() {
 	QCOMPARE(index->file(icon), expected);
 }
 
+// Without a bound this scan takes hours.
+void TestIconTheme::indexesCrossLinkedFolders() {
+	constexpr int folders = 12;
+	const auto theme = this->data.filePath("icons/qs-test-linked/");
+	const auto folder = [&](int i) { return theme + QString("folder%1").arg(i); };
+
+	for (auto i = 0; i < folders; i++) {
+		QVERIFY(QDir().mkpath(folder(i)));
+		QVERIFY(writeFile(folder(i) + QString("/qs-test-linked%1.svg").arg(i), ""));
+		for (auto j = 0; j < folders; j++) {
+			if (i == j) continue;
+			QVERIFY(QFile::link(folder(j), folder(i) + QString("/link%1").arg(j)));
+		}
+	}
+
+	auto* index = IconThemeIndex::instance();
+	index->setTheme("qs-test-linked");
+	QVERIFY(QTest::qWaitFor([&] { return !index->scanInProgress && !index->scanQueued; }));
+	for (auto i = 0; i < folders; i++) {
+		QVERIFY(!index->file(QString("qs-test-linked%1").arg(i)).isEmpty());
+	}
+}
+
+// A replaced scan may finish before its theme is set again. Its files are stale by then.
+void TestIconTheme::dropsCancelledScan() {
+	const auto dir = this->data.filePath("icons/qs-test-cancel/scalable/places/");
+	QVERIFY(QDir().mkpath(dir));
+	QVERIFY(writeFile(dir + "qs-test-cancel-old.svg", ""));
+
+	auto* index = IconThemeIndex::instance();
+	index->setTheme("qs-test-b");
+	QVERIFY(QTest::qWaitFor([&] { return !index->scanInProgress && !index->scanQueued; }));
+
+	index->setTheme("qs-test-cancel");
+	QVERIFY(QThreadPool::globalInstance()->waitForDone());
+	QVERIFY(QFile::rename(dir + "qs-test-cancel-old.svg", dir + "qs-test-cancel-new.svg"));
+
+	const auto context = QObject();
+	auto stale = false;
+	const auto record = [&] { stale = stale || !index->file("qs-test-cancel-old").isEmpty(); };
+	QObject::connect(index, &IconThemeIndex::revisionChanged, &context, record);
+
+	index->setTheme("qs-test-b");
+	index->setTheme("qs-test-cancel");
+	QVERIFY(QTest::qWaitFor([&] { return !index->scanInProgress && !index->scanQueued; }));
+	QVERIFY(!stale);
+	QCOMPARE(index->file("qs-test-cancel-new"), dir + "qs-test-cancel-new.svg");
+}
+
 // Requests are in device pixels; the test runs at a ratio of 2.
 void TestIconTheme::drawsRequestedPixels() {
 	const auto file = this->data.filePath("pixels.svg");
