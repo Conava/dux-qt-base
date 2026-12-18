@@ -41,6 +41,7 @@ public:
 
 	void commitState();
 	void releaseKeyboardFocus();
+	void withdrawKeyboardFocus();
 
 	// Returns a bridge if attached, otherwise nullptr.
 	static LayerSurfaceBridge* get(QWindow* window);
@@ -75,6 +76,7 @@ public:
 
 	void commit();
 	void releaseKeyboardFocus();
+	void withdrawKeyboardFocus();
 
 private:
 	void zwlr_layer_surface_v1_configure(quint32 serial, quint32 width, quint32 height) override;
@@ -90,6 +92,8 @@ private:
 	// Sends OnDemand as None until the next commit, or the next one with a buffer if `untilMapped`.
 	void holdKeyboardFocus(bool untilMapped);
 	void onCommitted(bool buffer);
+	void trackBuffer(bool buffer);
+	[[nodiscard]] bool bufferCurrent();
 	[[nodiscard]] WlrKeyboardFocus::Enum keyboardFocus() const;
 
 	LayerSurfaceBridge* bridge;
@@ -103,6 +107,8 @@ private:
 	QMetaObject::Connection commitConnection;
 	bool keyboardFocusHeld = false;
 	bool awaitingMap = false;
+	QSize bufferSize;
+	qreal bufferScale = 0;
 
 	LayerSurfaceState committed;
 };

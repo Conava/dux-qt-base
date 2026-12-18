@@ -1,8 +1,10 @@
 #include "wlr_layershell.hpp"
+#include <utility>
 
 #include <qlogging.h>
 #include <qnamespace.h>
 #include <qobject.h>
+#include <qobjectdefs.h>
 #include <qqmllist.h>
 #include <qquickitem.h>
 #include <qtypes.h>
@@ -132,6 +134,20 @@ void WlrLayershell::setScreen(QuickshellScreenInfo* screen) {
 }
 
 void WlrLayershell::onStateChanged() { this->schedulePolish(); }
+
+void WlrLayershell::onKeyboardFocusChanged() {
+	this->onStateChanged();
+	if (this->bKeyboardFocus != WlrKeyboardFocus::None) return;
+	if (std::exchange(this->keyboardFocusWithdrawalQueued, true)) return;
+	QMetaObject::invokeMethod(this, &WlrLayershell::withdrawKeyboardFocus, Qt::QueuedConnection);
+}
+
+void WlrLayershell::withdrawKeyboardFocus() {
+	this->keyboardFocusWithdrawalQueued = false;
+	if (!this->bridge) return;
+	if (this->bKeyboardFocus != WlrKeyboardFocus::None) return;
+	this->bridge->withdrawKeyboardFocus();
+}
 
 void WlrLayershell::releaseKeyboardFocus() {
 	if (this->bridge) this->bridge->releaseKeyboardFocus();

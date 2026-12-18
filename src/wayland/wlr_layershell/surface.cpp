@@ -93,6 +93,11 @@ void LayerSurfaceBridge::releaseKeyboardFocus() {
 	if (this->surface) this->surface->releaseKeyboardFocus();
 }
 
+void LayerSurfaceBridge::withdrawKeyboardFocus() {
+	this->state.keyboardFocus = WlrKeyboardFocus::None;
+	if (this->surface) this->surface->withdrawKeyboardFocus();
+}
+
 LayerSurfaceBridge* LayerSurfaceBridge::get(QWindow* window) {
 	auto v = window->property("layershell_bridge");
 
@@ -193,6 +198,15 @@ LayerSurface::LayerSurface(LayerShellIntegration* shell, QtWaylandClient::QWayla
 	this->committed = s;
 	this->committed.keyboardFocus = this->keyboardFocus();
 	this->bridge->surface = this;
+
+	auto* control = this->renderControl();
+	if (!control) return;
+	QObject::connect(
+	    control,
+	    &qs::window::WindowRenderControl::committed,
+	    this,
+	    &LayerSurface::trackBuffer
+	);
 }
 
 LayerSurface::~LayerSurface() {
@@ -381,6 +395,28 @@ void LayerSurface::onCommitted(bool buffer) {
 	this->keyboardFocusHeld = false;
 	this->awaitingMap = false;
 	this->bridge->commitState();
+}
+
+void LayerSurface::trackBuffer(bool buffer) {
+	if (!buffer) return;
+	this->bufferSize = this->window()->surfaceSize();
+	this->bufferScale = this->window()->scale();
+}
+
+// A commit without a buffer applies a pending resize, scale or configure to the attached one.
+bool LayerSurface::bufferCurrent() {
+	auto* window = this->window();
+	return this->bufferSize == this->size && this->bufferSize == window->surfaceSize()
+	    && this->bufferScale == window->scale();
+}
+
+void LayerSurface::withdrawKeyboardFocus() {
+	if (this->committed.keyboardFocus == WlrKeyboardFocus::None) return;
+	if (!this->bufferCurrent()) return;
+
+	this->set_keyboard_interactivity(toWaylandKeyboardFocus(WlrKeyboardFocus::None));
+	this->committed.keyboardFocus = WlrKeyboardFocus::None;
+	this->window()->commit();
 }
 
 WlrKeyboardFocus::Enum LayerSurface::keyboardFocus() const {

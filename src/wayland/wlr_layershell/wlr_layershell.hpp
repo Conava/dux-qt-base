@@ -207,9 +207,12 @@ private:
 
 	void connectBridge(LayerSurfaceBridge* bridge);
 	void onStateChanged();
+	void onKeyboardFocusChanged();
+	void withdrawKeyboardFocus();
 
 	bool compositorPicksScreen = true;
 	LayerSurfaceBridge* bridge = nullptr;
+	bool keyboardFocusWithdrawalQueued = false;
 
 	// clang-format off
 	Q_OBJECT_BINDABLE_PROPERTY_WITH_ARGS(WlrLayershell, WlrLayer::Enum, bLayer, WlrLayer::Top, &WlrLayershell::layerChanged);
@@ -227,7 +230,7 @@ private:
 	QS_BINDING_SUBSCRIBE_METHOD(WlrLayershell, bAnchors, onStateChanged, onValueChanged);
 	QS_BINDING_SUBSCRIBE_METHOD(WlrLayershell, bMargins, onStateChanged, onValueChanged);
 	QS_BINDING_SUBSCRIBE_METHOD(WlrLayershell, bcExclusiveZone, onStateChanged, onValueChanged);
-	QS_BINDING_SUBSCRIBE_METHOD(WlrLayershell, bKeyboardFocus, onStateChanged, onValueChanged);
+	QS_BINDING_SUBSCRIBE_METHOD(WlrLayershell, bKeyboardFocus, onKeyboardFocusChanged, onValueChanged);
 	// clang-format on
 };
 
