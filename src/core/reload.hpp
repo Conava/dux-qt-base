@@ -57,7 +57,7 @@ public:
 
 	void reload(QObject* oldInstance = nullptr);
 
-	void classBegin() override {}
+	void classBegin() override { this->incubating = true; }
 	void componentComplete() override;
 
 	// Reload objects in the parent->child graph recursively.
@@ -67,6 +67,7 @@ public:
 
 	QString mReloadableId;
 	bool reloadComplete = false;
+	bool incubating = false;
 	EngineGeneration* engineGeneration = nullptr;
 
 private slots:

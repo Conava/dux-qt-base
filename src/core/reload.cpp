@@ -8,6 +8,7 @@
 #include "generation.hpp"
 
 void Reloadable::componentComplete() {
+	this->incubating = false;
 	this->engineGeneration = EngineGeneration::findObjectGeneration(this);
 
 	if (this->engineGeneration != nullptr) {
@@ -38,6 +39,8 @@ void Reloadable::componentComplete() {
 
 void Reloadable::reload(QObject* oldInstance) {
 	if (this->reloadComplete) return;
+	// A parent can reach an object whose async incubation was interrupted before its bindings.
+	if (this->incubating) return;
 	this->onReload(oldInstance);
 	this->reloadComplete = true;
 
@@ -65,7 +68,7 @@ void ReloadPropagator::onReload(QObject* oldInstance) {
 			                   : qobject_cast<Reloadable*>(old->mChildren.at(i));
 			newChild->reload(oldChild);
 		} else {
-			Reloadable::reloadRecursive(newChild, oldInstance);
+			Reloadable::reloadRecursive(this->mChildren.at(i), oldInstance);
 		}
 	}
 }

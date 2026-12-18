@@ -10,6 +10,7 @@
 #include "reload.hpp"
 
 void Singleton::componentComplete() {
+	this->incubating = false;
 	auto* context = QQmlEngine::contextForObject(this);
 
 	if (context == nullptr) {
