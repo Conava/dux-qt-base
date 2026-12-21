@@ -267,6 +267,10 @@ void NMWirelessDevice::bindFrontend() {
 		case NM80211Mode::Ap: return WifiDeviceMode::AccessPoint;
 		case NM80211Mode::Mesh: return WifiDeviceMode::Mesh;
 		}
+
+		// The mode comes straight from D-Bus and is not validated,
+		// so an unlisted value must not fall off the end of the lambda.
+		return WifiDeviceMode::Unknown;
 	};
 	frontend->bindableMode().setBinding(translateMode);
 	this->bindableScanning().setBinding([frontend]() { return frontend->scannerEnabled(); });

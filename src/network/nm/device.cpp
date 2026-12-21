@@ -62,6 +62,10 @@ void NMDevice::bindFrontend(NetworkDevice* frontend) {
 		case 100: return ConnectionState::Connected;
 		case 110 ... 120: return ConnectionState::Disconnecting;
 		}
+
+		// The state comes straight from D-Bus and is not validated,
+		// so an unlisted value must not fall off the end of the lambda.
+		return ConnectionState::Unknown;
 	};
 	// clang-format off
 	frontend->bindableName().setBinding([this]() { return this->interface(); });
