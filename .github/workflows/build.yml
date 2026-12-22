@@ -2,6 +2,27 @@ name: Build
 on: [push, pull_request, workflow_dispatch]
 
 jobs:
+  # macOS runs on master only, not on pull requests or other branches. It uses the Mac mini (self-hosted,
+  # label macmini) when its heartbeat (~/actions-runner/dux-macmini-heartbeat.sh on the Mac mini, every
+  # minute) says it's online and idle within the last 3 minutes; GitHub's Mac otherwise.
+  gate:
+    name: Pick macOS runner
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    outputs:
+      mac: ${{ steps.pick.outputs.mac }}
+    steps:
+      - id: pick
+        env:
+          MACMINI: ${{ vars.MACMINI }}
+        run: |
+          read -r seen status busy <<< "${MACMINI:-0 offline true}"
+          if [ $(( $(date +%s) - seen )) -lt 180 ] && [ "$status" = online ] && [ "$busy" = false ]; then
+            echo 'mac=["self-hosted","macmini"]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'mac="macos-latest"' >> "$GITHUB_OUTPUT"
+          fi
+
   library:
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
@@ -72,11 +93,19 @@ jobs:
 
   macos:
     name: macOS
-    runs-on: macos-latest
+    needs: gate
+    if: github.ref == 'refs/heads/master'
+    runs-on: ${{ fromJSON(needs.gate.outputs.mac) }}
     steps:
       - uses: actions/checkout@v4
 
+      # On the Mac mini this only adds what's missing; it never updates Homebrew or upgrades
+      # what's already installed there.
       - name: Install dependencies
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: 1
+          HOMEBREW_NO_INSTALL_UPGRADE: 1
+          HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: 1
         run: brew install qt cli11 ninja
 
       - name: Configure
