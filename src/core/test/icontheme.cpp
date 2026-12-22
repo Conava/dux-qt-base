@@ -1,5 +1,6 @@
 #include "icontheme.hpp"
 
+#include <qcontainerfwd.h>
 #include <qcoreapplication.h>
 #include <qcoreevent.h>
 #include <qdir.h>
@@ -50,7 +51,10 @@ void TestIconTheme::initTestCase() {
 
 	// The data dirs are read on every platform, the data home only where Qt follows XDG.
 	qputenv("XDG_DATA_HOME", this->data.filePath("home").toUtf8());
-	qputenv("XDG_DATA_DIRS", this->data.path().toUtf8());
+	const auto dataDirs = QStringList(
+	    {this->data.path(), this->data.filePath("1000"), this->data.filePath("scalable")}
+	);
+	qputenv("XDG_DATA_DIRS", dataDirs.join(QDir::listSeparator()).toUtf8());
 }
 
 void TestIconTheme::parsesRequests_data() {
@@ -345,6 +349,9 @@ void TestIconTheme::ranksFiles_data() {
 	QTest::addColumn<QString>("expected");
 
 	const auto theme = this->data.filePath("icons/qs-test-sizes/");
+	const auto hicolor = this->data.filePath("icons/hicolor/");
+	const auto numbered = this->data.filePath("1000/icons/qs-test-sizes/");
+	const auto scalable = this->data.filePath("scalable/icons/qs-test-sizes/");
 	const auto file = [&](const QString& dir, const QString& icon) {
 		return theme + dir + "/apps/qs-test-" + icon;
 	};
@@ -368,9 +375,48 @@ void TestIconTheme::ranksFiles_data() {
 	QTest::newRow("vector design size") << "qs-test-vector"
 		<< QStringList({theme + "apps/24@3x/qs-test-vector.svg", theme + "apps/64/qs-test-vector.svg"})
 		<< theme + "apps/64/qs-test-vector.svg";
-	QTest::newRow("svgz over png") << "qs-test-svgz"
-		<< QStringList({file("512x512", "svgz.png"), file("scalable", "svgz.svgz")})
+	QTest::newRow("svgz over small png") << "qs-test-svgz"
+		<< QStringList({file("256x256", "svgz.png"), file("scalable", "svgz.svgz")})
 		<< file("scalable", "svgz.svgz");
+	QTest::newRow("svg over small png") << "qs-test-small"
+		<< QStringList({file("383x383", "small.png"), file("scalable", "small.svg")})
+		<< file("scalable", "small.svg");
+	QTest::newRow("preferred png over svg") << "qs-test-preferred"
+		<< QStringList({file("scalable", "preferred.svg"), file("128x128", "preferred.png"), file("256x256", "preferred.png"), file("512x512", "preferred.png")})
+		<< file("512x512", "preferred.png");
+	QTest::newRow("scaled png over svgz") << "qs-test-scaled"
+		<< QStringList({file("scalable", "scaled.svgz"), file("192x192@2", "scaled.png")})
+		<< file("192x192@2", "scaled.png");
+	QTest::newRow("preferred png outside apps") << "qs-test-mimetype"
+		<< QStringList({theme + "scalable/mimetypes/qs-test-mimetype.svg", theme + "512x512/mimetypes/qs-test-mimetype.png"})
+		<< theme + "512x512/mimetypes/qs-test-mimetype.png";
+	QTest::newRow("svg over scalable png") << "qs-test-unsized"
+		<< QStringList({file("scalable", "unsized.png"), file("scalable", "unsized.svg")})
+		<< file("scalable", "unsized.svg");
+	QTest::newRow("theme svg over hicolor png") << "qs-test-inherited"
+		<< QStringList({file("scalable", "inherited.svg"), hicolor + "512x512/apps/qs-test-inherited.png"})
+		<< file("scalable", "inherited.svg");
+	QTest::newRow("symbolic svg over png") << "qs-test-mark-symbolic"
+		<< QStringList({file("scalable", "mark-symbolic.svg"), file("512x512", "mark-symbolic.png")})
+		<< file("scalable", "mark-symbolic.svg");
+	QTest::newRow("directional symbolic svg over png") << "qs-test-mark-symbolic-rtl"
+		<< QStringList({file("scalable", "mark-symbolic-rtl.svg"), file("512x512", "mark-symbolic-rtl.png")})
+		<< file("scalable", "mark-symbolic-rtl.svg");
+	QTest::newRow("dotted symbolic svg over png") << "qs-test-mark.symbolic"
+		<< QStringList({file("scalable", "mark.symbolic.svg"), file("512x512", "mark.symbolic.png")})
+		<< file("scalable", "mark.symbolic.svg");
+	QTest::newRow("svg over png in symbolic folder") << "qs-test-folder"
+		<< QStringList({theme + "symbolic/apps/qs-test-folder.svg", theme + "symbolic/512x512/apps/qs-test-folder.png"})
+		<< theme + "symbolic/apps/qs-test-folder.svg";
+	QTest::newRow("symbolic png alone") << "qs-test-lone-symbolic"
+		<< QStringList({file("512x512", "lone-symbolic.png")})
+		<< file("512x512", "lone-symbolic.png");
+	QTest::newRow("number outside the theme is no size") << "qs-test-numbered"
+		<< QStringList({numbered + "16x16/apps/qs-test-numbered.png", numbered + "scalable/apps/qs-test-numbered.svg"})
+		<< numbered + "scalable/apps/qs-test-numbered.svg";
+	QTest::newRow("scalable outside the theme is no folder") << "qs-test-outside"
+		<< QStringList({scalable + "48x48/apps/qs-test-outside.svg", scalable + "512x512/apps/qs-test-outside.png"})
+		<< scalable + "512x512/apps/qs-test-outside.png";
 	QTest::newRow("closest of huge sizes") << "qs-test-huge"
 		<< QStringList({file("2048x2048", "huge.png"), file("1024x1024", "huge.png")})
 		<< file("1024x1024", "huge.png");

@@ -47,6 +47,8 @@ constexpr qint64 SIZE_STEP = 2;
 constexpr qint64 PLAIN_SVG_SCORE = 1;
 // Covers the largest icons a shell draws at a scale of 2.
 constexpr qint64 PREFERRED_RASTER_SIZE = 384;
+// Lifts a png over the svgs of its theme and context: QtSvg ignores clipPath (QTBUG-118854).
+constexpr qint64 PREFERRED_PNG_SCORE = 200000;
 // Larger sizes tie. Keeps every size score below SCALABLE_SCORE.
 constexpr qint64 LARGEST_RANKED_SIZE = 16384;
 // Bounds size * scale.
@@ -207,10 +209,12 @@ struct DirectoryScores {
 	qint64 raster = 0;
 	// A vector's size is the size it was designed for.
 	qint64 vector = 0;
+	bool preferredPng = false;
 };
 
-// Application icons win over other contexts, then earlier themes, then scalable and large sizes.
-DirectoryScores directoryScores(const QString& directory, const ScanDirs& dirs) {
+// Application icons win over other contexts, then earlier themes, then preferred pngs, then
+// scalable and large sizes.
+DirectoryScores directoryScores(const QString& directory, qsizetype rootEnd, const ScanDirs& dirs) {
 	const auto count = dirs.search.size() + dirs.loose.size();
 	auto score = std::clamp<qint64>(count - chainIndex(directory, dirs), 0, 99) * CHAIN_SCORE;
 
@@ -222,23 +226,26 @@ DirectoryScores directoryScores(const QString& directory, const ScanDirs& dirs) 
 	    "/actions/",
 	});
 
-	const auto inDirectory = [&](const QString& context) { return directory.contains(context); };
-	if (directory.contains("/apps/")) score += APPLICATION_SCORE;
-	else if (directory.contains("/categories/")) score += CATEGORY_SCORE;
-	else if (std::ranges::any_of(contexts, inDirectory)) score += CONTEXT_SCORE;
+	const auto folder = QStringView(directory).sliced(rootEnd);
+	const auto inFolder = [&](const QString& context) { return folder.contains(context); };
+	if (folder.contains(u"/apps/")) score += APPLICATION_SCORE;
+	else if (folder.contains(u"/categories/")) score += CATEGORY_SCORE;
+	else if (std::ranges::any_of(contexts, inFolder)) score += CONTEXT_SCORE;
 
-	if (directory.contains("/scalable/")) {
+	if (folder.contains(u"/scalable/")) {
 		return {.raster = score + SCALABLE_SCORE, .vector = score + SCALABLE_SCORE};
 	}
 
-	const auto segments = QStringView(directory).split(u'/', Qt::SkipEmptyParts);
+	const auto segments = folder.split(u'/', Qt::SkipEmptyParts);
 	for (const auto segment: segments) {
 		const auto named = segmentSize(segment);
 		if (named.size < 0) continue;
 
+		const auto pixels = named.size * named.scale;
 		return {
-		    .raster = score + sizeScore(named.size * named.scale),
+		    .raster = score + sizeScore(pixels),
 		    .vector = score + sizeScore(named.size),
+		    .preferredPng = pixels >= PREFERRED_RASTER_SIZE && !folder.contains(u"/symbolic/"),
 		};
 	}
 
@@ -253,7 +260,12 @@ bool isNameChar(QChar c) {
 	return code == u'_' || code == u'.' || code == u'+' || code == u'-';
 }
 
-void addFile(ScanResult& result, const QString& path, qint64 directoryScore) {
+bool isSymbolicName(QStringView name) {
+	return name.endsWith(u"-symbolic") || name.endsWith(u"-symbolic-rtl")
+	    || name.endsWith(u"-symbolic-ltr") || name.endsWith(u".symbolic");
+}
+
+void addFile(ScanResult& result, const QString& path, const DirectoryScores& scores) {
 	const auto separator = path.lastIndexOf('/') + 1;
 	const auto extension = path.lastIndexOf('.');
 	if (extension <= separator) return;
@@ -263,9 +275,11 @@ void addFile(ScanResult& result, const QString& path, qint64 directoryScore) {
 
 	const auto key = name.toString();
 	// Plain svg wins ties: some callers only read plain svg.
-	auto score = directoryScore;
-	if (path.endsWith(".svg")) score += SVG_SCORE + PLAIN_SVG_SCORE;
-	else if (path.endsWith(".svgz")) score += SVG_SCORE;
+	auto score = scores.raster;
+	if (path.endsWith(".svg")) score = scores.vector + SVG_SCORE + PLAIN_SVG_SCORE;
+	else if (path.endsWith(".svgz")) score = scores.vector + SVG_SCORE;
+	else if (scores.preferredPng && path.endsWith(".png") && !isSymbolicName(name))
+		score += PREFERRED_PNG_SCORE;
 	if (score <= result.scores.value(key, -1)) return;
 
 	result.scores.insert(key, score);
@@ -284,9 +298,11 @@ struct Scan {
 	ScanResult result;
 	QStringList ancestors;
 	QHash<QString, int> linkWalks;
+	qsizetype rootEnd = 0;
 
 	void root(const QString& path, const QStringList& suffixes, bool recursive) {
 		this->linkWalks.clear();
+		this->rootEnd = path.size();
 		this->directory(path, suffixes, recursive, false);
 	}
 
@@ -297,7 +313,7 @@ struct Scan {
 		if (linked && ++this->linkWalks[canonical] > MAX_WALKS_PER_LINK_TARGET) return;
 		this->ancestors.append(canonical);
 
-		const auto scores = directoryScores(path + '/', this->dirs);
+		const auto scores = directoryScores(path + '/', this->rootEnd, this->dirs);
 		const auto filters = QDir::Dirs | QDir::Files | QDir::Hidden | QDir::NoDotAndDotDot;
 		auto iter = QDirIterator(path, filters);
 
@@ -310,11 +326,7 @@ struct Scan {
 				continue;
 			}
 
-			const auto suffix = info.suffix();
-			if (!suffixes.contains(suffix)) continue;
-
-			const auto vector = suffix == "svg" || suffix == "svgz";
-			addFile(this->result, entry, vector ? scores.vector : scores.raster);
+			if (suffixes.contains(info.suffix())) addFile(this->result, entry, scores);
 		}
 
 		this->ancestors.removeLast();
