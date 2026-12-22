@@ -17,6 +17,8 @@ public:
 		QString icon;
 		QString path;
 		QString fallback;
+		// "rrggbb", or empty to keep the icon's own colors.
+		QString color;
 		// An empty "?path=" still names a directory: the root.
 		bool hasPath = false;
 	};

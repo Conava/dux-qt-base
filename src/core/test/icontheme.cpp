@@ -1,5 +1,7 @@
 #include "icontheme.hpp"
 
+#include <qbytearray.h>
+#include <qcolor.h>
 #include <qcontainerfwd.h>
 #include <qcoreapplication.h>
 #include <qcoreevent.h>
@@ -8,6 +10,7 @@
 #include <qfileinfo.h>
 #include <qguiapplication.h>
 #include <qicon.h>
+#include <qimage.h>
 #include <qobject.h>
 #include <qsignalspy.h>
 #include <qsize.h>
@@ -33,6 +36,23 @@ void sendToApplication(QEvent::Type type) {
 	auto event = QEvent(type);
 	QCoreApplication::sendEvent(QCoreApplication::instance(), &event);
 }
+
+// Two halves: the left one in the first class, the right one in the second.
+QByteArray
+colorSchemeSvg(const QByteArray& style, const QByteArray& left, const QByteArray& right) {
+	return R"(<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><defs>)" + style
+	     + R"(</defs><path fill="currentColor" class=")" + left
+	     + R"(" d="M0 0h8v16H0z"/><path fill="currentColor" class=")" + right
+	     + R"(" d="M8 0h8v16H8z"/></svg>)";
+}
+
+QByteArray textSvg() {
+	return colorSchemeSvg(
+	    R"(<style id="current-color-scheme">.ColorScheme-Text { color:#444444; }</style>)",
+	    "ColorScheme-Text",
+	    "ColorScheme-Text"
+	);
+}
 } // namespace
 
 QString TestIconTheme::folderOf(const QString& theme) const {
@@ -41,6 +61,7 @@ QString TestIconTheme::folderOf(const QString& theme) const {
 
 void TestIconTheme::initTestCase() {
 	QVERIFY(this->data.isValid());
+	this->themeSearchPaths = QIcon::themeSearchPaths();
 
 	for (const auto* theme: {"qs-test-a", "qs-test-b"}) {
 		const auto dir = this->data.filePath(QString("icons/") + theme);
@@ -57,31 +78,44 @@ void TestIconTheme::initTestCase() {
 	qputenv("XDG_DATA_DIRS", dataDirs.join(QDir::listSeparator()).toUtf8());
 }
 
+void TestIconTheme::cleanup() { QIcon::setThemeSearchPaths(this->themeSearchPaths); }
+
 void TestIconTheme::parsesRequests_data() {
 	QTest::addColumn<QString>("id");
 	QTest::addColumn<QString>("icon");
 	QTest::addColumn<QString>("path");
 	QTest::addColumn<QString>("fallback");
+	QTest::addColumn<QString>("color");
 
 	// clang-format off
-	QTest::newRow("name") << "folder" << "folder" << "" << "";
-	QTest::newRow("fallback") << "folder?fallback=inode-directory" << "folder" << "" << "inode-directory";
-	QTest::newRow("path") << "tray?path=/opt/app/icons" << "tray" << "/opt/app/icons" << "";
-	QTest::newRow("path with ampersand") << "tray?path=/opt/a&b/icons" << "tray" << "/opt/a&b/icons" << "";
-	QTest::newRow("path with key-like ampersand") << "tray?path=/tmp/a&b=c" << "tray" << "/tmp/a&b=c" << "";
-	QTest::newRow("fallback with key-like ampersand") << "x?fallback=/tmp/a&b=c%2B+.png" << "x" << "" << "/tmp/a&b=c%2B+.png";
-	QTest::newRow("path takes the rest") << "tray?path=/opt/app?fallback=folder" << "tray" << "/opt/app?fallback=folder" << "";
-	QTest::newRow("revision") << "folder?rev=3" << "folder" << "" << "";
-	QTest::newRow("fallback then revision") << "folder?fallback=inode-directory&rev=12" << "folder" << "" << "inode-directory";
-	QTest::newRow("path then revision") << "tray?path=/opt/a&b/icons&rev=3" << "tray" << "/opt/a&b/icons" << "";
-	QTest::newRow("revision not last") << "folder?rev=3&fallback=x" << "folder?rev=3&fallback=x" << "" << "";
-	QTest::newRow("fragment after revision") << "folder?rev=3#frag" << "folder?rev=3#frag" << "" << "";
-	QTest::newRow("empty revision") << "folder?rev=" << "folder?rev=" << "" << "";
-	QTest::newRow("unknown key") << "folder?size=48" << "folder?size=48" << "" << "";
-	QTest::newRow("question mark in file name") << "/tmp/what?.png" << "/tmp/what?.png" << "" << "";
-	QTest::newRow("key-like file name") << "/tmp/a?b=c.png" << "/tmp/a?b=c.png" << "" << "";
-	QTest::newRow("question mark then revision") << "/tmp/a?b.png?rev=3" << "/tmp/a?b.png" << "" << "";
-	QTest::newRow("question mark then fallback") << "/tmp/a?b.png?fallback=missing&rev=3" << "/tmp/a?b.png" << "" << "missing";
+	QTest::newRow("name") << "folder" << "folder" << "" << "" << "";
+	QTest::newRow("fallback") << "folder?fallback=inode-directory" << "folder" << "" << "inode-directory" << "";
+	QTest::newRow("path") << "tray?path=/opt/app/icons" << "tray" << "/opt/app/icons" << "" << "";
+	QTest::newRow("path with ampersand") << "tray?path=/opt/a&b/icons" << "tray" << "/opt/a&b/icons" << "" << "";
+	QTest::newRow("path with key-like ampersand") << "tray?path=/tmp/a&b=c" << "tray" << "/tmp/a&b=c" << "" << "";
+	QTest::newRow("fallback with key-like ampersand") << "x?fallback=/tmp/a&b=c%2B+.png" << "x" << "" << "/tmp/a&b=c%2B+.png" << "";
+	QTest::newRow("path takes the rest") << "tray?path=/opt/app?fallback=folder" << "tray" << "/opt/app?fallback=folder" << "" << "";
+	QTest::newRow("revision") << "folder?rev=3" << "folder" << "" << "" << "";
+	QTest::newRow("fallback then revision") << "folder?fallback=inode-directory&rev=12" << "folder" << "" << "inode-directory" << "";
+	QTest::newRow("path then revision") << "tray?path=/opt/a&b/icons&rev=3" << "tray" << "/opt/a&b/icons" << "" << "";
+	QTest::newRow("revision not last") << "folder?rev=3&fallback=x" << "folder?rev=3&fallback=x" << "" << "" << "";
+	QTest::newRow("fragment after revision") << "folder?rev=3#frag" << "folder?rev=3#frag" << "" << "" << "";
+	QTest::newRow("empty revision") << "folder?rev=" << "folder?rev=" << "" << "" << "";
+	QTest::newRow("unknown key") << "folder?size=48" << "folder?size=48" << "" << "" << "";
+	QTest::newRow("question mark in file name") << "/tmp/what?.png" << "/tmp/what?.png" << "" << "" << "";
+	QTest::newRow("key-like file name") << "/tmp/a?b=c.png" << "/tmp/a?b=c.png" << "" << "" << "";
+	QTest::newRow("question mark then revision") << "/tmp/a?b.png?rev=3" << "/tmp/a?b.png" << "" << "" << "";
+	QTest::newRow("question mark then fallback") << "/tmp/a?b.png?fallback=missing&rev=3" << "/tmp/a?b.png" << "" << "missing" << "";
+	QTest::newRow("color") << "folder?color=e6E9ef" << "folder" << "" << "" << "e6E9ef";
+	QTest::newRow("color then revision") << "folder?color=e6e9ef&rev=3" << "folder" << "" << "" << "e6e9ef";
+	QTest::newRow("path then color") << "tray?path=/opt/a&b/icons&color=e6e9ef&rev=3" << "tray" << "/opt/a&b/icons" << "" << "e6e9ef";
+	QTest::newRow("fallback then color") << "x?fallback=folder&color=e6e9ef" << "x" << "" << "folder" << "e6e9ef";
+	QTest::newRow("revision then color") << "folder?rev=3&color=e6e9ef" << "folder?rev=3" << "" << "" << "e6e9ef";
+	QTest::newRow("empty color") << "folder?color=" << "folder?color=" << "" << "" << "";
+	QTest::newRow("short color") << "folder?color=fff&rev=3" << "folder?color=fff" << "" << "" << "";
+	QTest::newRow("long color") << "folder?color=ffe6e9ef" << "folder?color=ffe6e9ef" << "" << "" << "";
+	QTest::newRow("hash color") << "folder?color=#e6e9ef" << "folder?color=#e6e9ef" << "" << "" << "";
+	QTest::newRow("color not hex") << "folder?color=e6e9eg" << "folder?color=e6e9eg" << "" << "" << "";
 	// clang-format on
 }
 
@@ -90,11 +124,13 @@ void TestIconTheme::parsesRequests() {
 	QFETCH(const QString, icon);
 	QFETCH(const QString, path);
 	QFETCH(const QString, fallback);
+	QFETCH(const QString, color);
 
 	const auto request = IconImageProvider::parseRequest(id);
 	QCOMPARE(request.icon, icon);
 	QCOMPARE(request.path, path);
 	QCOMPARE(request.fallback, fallback);
+	QCOMPARE(request.color, color);
 }
 
 void TestIconTheme::buildsRequests() {
@@ -526,6 +562,113 @@ void TestIconTheme::drawsDefaultSize() {
 	QCOMPARE(pixmap.devicePixelRatio(), qGuiApp->devicePixelRatio());
 	QCOMPARE(pixmap.deviceIndependentSize(), QSizeF(100, 100));
 	QCOMPARE(size, pixmap.size());
+}
+
+void TestIconTheme::useColorTheme() const {
+	const auto dir = this->data.filePath("icons/qs-test-color/");
+	QVERIFY(QDir().mkpath(dir + "16"));
+	const auto* index = "[Icon Theme]\nName=test\nDirectories=16\n"
+	                    "[16]\nSize=16\nMinSize=8\nMaxSize=512\nType=Scalable\n";
+	QVERIFY(writeFile(dir + "index.theme", index));
+
+	QIcon::setThemeSearchPaths({this->data.filePath("icons")});
+	QIcon::setThemeName("qs-test-color");
+}
+
+void TestIconTheme::recolorsText_data() {
+	QTest::addColumn<QByteArray>("svg");
+	QTest::addColumn<QColor>("left");
+	QTest::addColumn<QColor>("right");
+
+	const auto text = QColor(0xe6e9ef);
+	const auto dark = QColor(0x444444);
+	const auto blue = QColor(0x4285f4);
+	const auto style = [](const QByteArray& css) {
+		return QByteArray(R"(<style id="current-color-scheme" type="text/css">)" + css + "</style>");
+	};
+	const auto both = QByteArray(
+	    ".ColorScheme-Text { color:#444444; } "
+	    ".ColorScheme-Highlight { color:#4285f4; }"
+	);
+
+	// clang-format off
+	QTest::newRow("highlight kept") << colorSchemeSvg(style(both), "ColorScheme-Text", "ColorScheme-Highlight") << text << blue;
+	QTest::newRow("both classes") << colorSchemeSvg(style(both), "ColorScheme-Text", "ColorScheme-Text ColorScheme-Highlight") << text << blue;
+	QTest::newRow("last of two text rules drawn") << colorSchemeSvg(style(both + ".ColorScheme-Text { color:#111111; }"), "ColorScheme-Text", "ColorScheme-Highlight") << text << blue;
+	QTest::newRow("first of two text rules drawn") << colorSchemeSvg(style(both + "@media print { .ColorScheme-Accent { color:#111111; } .ColorScheme-Text { color:#111111; } }"), "ColorScheme-Text", "ColorScheme-Highlight") << text << blue;
+	QTest::newRow("selector list") << colorSchemeSvg(style(".ColorScheme-Highlight, .ColorScheme-Text, .ColorScheme-Accent { color:#444444; }"), "ColorScheme-Text", "ColorScheme-Highlight") << dark << dark;
+	QTest::newRow("later declaration") << colorSchemeSvg(style(".ColorScheme-Text { stop-color:#4285f4; color: rgb(68, 68, 68) }"), "ColorScheme-Text", "ColorScheme-Text") << text << text;
+	QTest::newRow("single quotes and lines") << colorSchemeSvg("<style\n type='text/css'\n id='current-color-scheme'>\n.ColorScheme-Text\n{\n color : #444444;\n}\n</style>", "ColorScheme-Text", "ColorScheme-Text") << text << text;
+	QTest::newRow("other style element") << colorSchemeSvg("<style>.ColorScheme-Text { color:#444444; }</style>" + style(".ColorScheme-Highlight { color:#4285f4; }"), "ColorScheme-Text", "ColorScheme-Highlight") << dark << blue;
+	QTest::newRow("fixed fill") << QByteArray(R"(<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><path fill="#444444" d="M0 0h16v16H0z"/></svg>)") << dark << dark;
+	// clang-format on
+}
+
+void TestIconTheme::recolorsText() {
+	QFETCH(const QByteArray, svg);
+	QFETCH(const QColor, left);
+	QFETCH(const QColor, right);
+
+	const auto name = QString("qs-test-%1").arg(QTest::currentDataTag()).replace(' ', '-');
+	this->useColorTheme();
+	QVERIFY(writeFile(this->data.filePath("icons/qs-test-color/16/" + name + ".svg"), svg));
+
+	IconImageProvider provider;
+	QSize size;
+	const auto image =
+	    provider.requestPixmap(name + "?color=e6e9ef&rev=1", &size, {32, 32}).toImage();
+	QCOMPARE(size, QSize(32, 32));
+	QCOMPARE(image.devicePixelRatio(), 1.0);
+	QCOMPARE(image.pixelColor(8, 16), left);
+	QCOMPARE(image.pixelColor(24, 16), right);
+
+	const auto file = this->data.filePath("icons/qs-test-color/16/" + name + ".svg");
+	const auto plain = provider.requestPixmap(name, &size, {32, 32}).toImage();
+	QCOMPARE(plain, provider.requestPixmap(file, &size, {32, 32}).toImage());
+}
+
+void TestIconTheme::recolorsDefaultSize() {
+	this->useColorTheme();
+	QVERIFY(writeFile(this->data.filePath("icons/qs-test-color/16/qs-test-default.svg"), textSvg()));
+
+	IconImageProvider provider;
+	QSize size;
+	const auto pixmap = provider.requestPixmap("qs-test-default?color=e6e9ef", &size, QSize());
+	QCOMPARE(pixmap.devicePixelRatio(), qGuiApp->devicePixelRatio());
+	QCOMPARE(pixmap.deviceIndependentSize(), QSizeF(100, 100));
+	QCOMPARE(size, pixmap.size());
+	QCOMPARE(pixmap.toImage().pixelColor(size.width() / 2, size.height() / 2), QColor(0xe6e9ef));
+}
+
+void TestIconTheme::recolorsFallback() {
+	this->useColorTheme();
+	QVERIFY(writeFile(this->data.filePath("icons/qs-test-color/16/qs-test-fallback.svg"), textSvg()));
+
+	IconImageProvider provider;
+	QSize size;
+	const auto id = QString("nothing?fallback=qs-test-fallback&color=e6e9ef");
+	const auto image = provider.requestPixmap(id, &size, {32, 32}).toImage();
+	QCOMPARE(image.pixelColor(16, 16), QColor(0xe6e9ef));
+}
+
+// Raster theme icons, and SVGs named by their path, are drawn as they are.
+void TestIconTheme::keepsColorOfFiles() {
+	const auto dir = this->data.filePath("icons/qs-test-color/16/");
+	this->useColorTheme();
+	QVERIFY(writeFile(this->data.filePath("qs-test-file.svg"), textSvg()));
+	auto png = QImage(32, 32, QImage::Format_ARGB32);
+	png.fill(QColor(0x444444));
+	QVERIFY(png.save(dir + "qs-test-png.png"));
+
+	IconImageProvider provider;
+	QSize size;
+	const auto file = this->data.filePath("qs-test-file.svg");
+	for (const auto& id: {QString("qs-test-png"), file, "qs-test-file.svg?path=" + this->data.path()})
+	{
+		const auto color = QString(id.contains('?') ? "&color=e6e9ef" : "?color=e6e9ef");
+		const auto image = provider.requestPixmap(id + color, &size, {32, 32}).toImage();
+		QCOMPARE(image.pixelColor(8, 8), QColor(0x444444));
+	}
 }
 
 QTEST_MAIN(TestIconTheme);

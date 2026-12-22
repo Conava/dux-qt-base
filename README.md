@@ -174,6 +174,10 @@ macOS build is compile checked only so far.
   so an image reloads when the theme changes. A platform theme that swaps
   the icon theme without a theme or palette event (qt6ct, icons alone) is
   noticed at the next such event, or when a window is shown.
+- Icon colors: `color=rrggbb` before `rev` in an `image://icon/` URL, as in
+  `?color=e6e9ef&rev=1`, replaces the `ColorScheme-Text` color in the
+  `current-color-scheme` stylesheet of the icon theme's plain SVGs. Check for it
+  with `Quickshell.hasVersion(0, 4, ["icon-color"])`.
 - String storage: `Quickshell.createStringMap()` stores entries outside the
   JavaScript heap.
 - Animation timing: `Quickshell.frameDelta()`, `Quickshell.springCoefficients()`

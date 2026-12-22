@@ -1,7 +1,10 @@
 cmake_minimum_required(VERSION 3.20)
 project(dux-qt-runtime VERSION "0.4.88" LANGUAGES CXX C)
 
-set(UNRELEASED_FEATURES)
+set(UNRELEASED_FEATURES
+	# keep until 0.5.0, hasVersion() ignores the patch version
+	"icon-color"
+)
 
 set(QT_MIN_VERSION "6.8.0")
 set(CMAKE_CXX_STANDARD 20)
