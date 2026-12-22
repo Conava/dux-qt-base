@@ -159,7 +159,9 @@ IconImageProvider::requestPixmap(const QString& id, QSize* size, const QSize& re
 	QString path;
 	if (request.hasPath) {
 		const auto fileName = request.icon.sliced(request.icon.lastIndexOf('/') + 1);
-		path = QString("/%1/%2").arg(request.path, fileName);
+		// A drive letter is already a root.
+		const auto dir = QDir::isAbsolutePath(request.path) ? request.path : '/' + request.path;
+		path = dir + '/' + fileName;
 	}
 
 	auto targetSize = requestedSize.isValid() ? requestedSize : QSize(100, 100);
