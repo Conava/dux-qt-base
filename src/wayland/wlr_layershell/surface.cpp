@@ -14,6 +14,7 @@
 #include <qobject.h>
 #include <qrect.h>
 #include <qsize.h>
+#include <qtenvironmentvariables.h>
 #include <qtversionchecks.h>
 #include <qtypes.h>
 #include <qvariant.h>
@@ -79,6 +80,11 @@ toWaylandKeyboardFocus(const WlrKeyboardFocus::Enum& focus) noexcept {
 [[nodiscard]] qint32 honoredExtent(qint32 previous, qint32 current, qint32 requested) noexcept {
 	return requested > 0 && previous == current ? requested : current;
 }
+
+// Only for access to the protected list of entered outputs.
+struct SurfaceScreens: QtWaylandClient::QWaylandSurface {
+	using QtWaylandClient::QWaylandSurface::m_screens;
+};
 
 } // namespace
 
@@ -169,6 +175,7 @@ LayerSurface::LayerSurface(LayerShellIntegration* shell, QtWaylandClient::QWayla
 
 		if (waylandScreen != nullptr && !waylandScreen->isPlaceholder() && waylandScreen->output()) {
 			output = waylandScreen->output();
+			this->requestedScreen = waylandScreen;
 		} else {
 			qWarning()
 			    << "Layershell screen does not correspond to a real screen. Letting the compositor pick.";
@@ -216,6 +223,7 @@ LayerSurface::~LayerSurface() {
 
 	// NOLINTNEXTLINE(misc-include-cleaner)
 	if (this->predictionSync) wl_callback_destroy(this->predictionSync);
+	this->dropScreensExcept(nullptr);
 	this->destroy();
 }
 
@@ -225,6 +233,8 @@ void LayerSurface::zwlr_layer_surface_v1_configure(quint32 serial, quint32 width
 	this->compositorSize = QSize(static_cast<qint32>(width), static_cast<qint32>(height));
 	if (!this->configured) {
 		this->configured = true;
+		// An enter sent before the old role was destroyed can arrive after it.
+		this->dropScreensExcept(this->requestedScreen);
 		this->size = this->compositorSize;
 		this->window()->resizeFromApplyConfigure(this->size);
 #if QT_VERSION < QT_VERSION_CHECK(6, 9, 0)
@@ -237,6 +247,19 @@ void LayerSurface::zwlr_layer_surface_v1_configure(quint32 serial, quint32 width
 
 	if (this->verifying) return;
 	this->applyCompositorSize();
+}
+
+// Hyprland sends no wl_surface.leave when a layer surface unmaps, so a reused wl_surface still
+// lists its old output, and Qt reports the oldest listed one as the window's screen.
+void LayerSurface::dropScreensExcept(QtWaylandClient::QWaylandScreen* keep) {
+	static const auto hyprland = qEnvironmentVariableIsSet("HYPRLAND_INSTANCE_SIGNATURE");
+	if (!hyprland || !this->requestedScreen) return;
+
+	auto* surface = this->window()->waylandSurface();
+	if (!surface) return;
+
+	auto& screens = surface->*(&SurfaceScreens::m_screens);
+	screens.removeIf([keep](auto* screen) { return screen != keep; });
 }
 
 void LayerSurface::applyCompositorSize() {
