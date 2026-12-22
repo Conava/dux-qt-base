@@ -39,6 +39,14 @@ FloatingWindow {
 			value: 100
 		}
 
+		Slider {
+			id: marginSlider
+			from: 0
+			to: 50
+			stepSize: 1
+			value: 0
+		}
+
 		component EdgeSlider: Slider {
 			from: -1
 			to: 1000
@@ -58,5 +66,6 @@ FloatingWindow {
 		topRightRadius: topRightSlider.value == -1 ? undefined : topRightSlider.value
 		bottomLeftRadius: bottomLeftSlider.value == -1 ? undefined : bottomLeftSlider.value
 		bottomRightRadius: bottomRightSlider.value == -1 ? undefined : bottomRightSlider.value
+		margin: marginSlider.value
 	}
 }
