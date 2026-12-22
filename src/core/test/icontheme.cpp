@@ -663,8 +663,13 @@ void TestIconTheme::keepsColorOfFiles() {
 	IconImageProvider provider;
 	QSize size;
 	const auto file = this->data.filePath("qs-test-file.svg");
-	for (const auto& id: {QString("qs-test-png"), file, "qs-test-file.svg?path=" + this->data.path()})
-	{
+	auto ids = QStringList({"qs-test-png", file});
+#ifndef Q_OS_WIN
+	// "?path=" is read from the root, which a drive letter can't follow.
+	ids.append("qs-test-file.svg?path=" + this->data.path());
+#endif
+
+	for (const auto& id: ids) {
 		const auto color = QString(id.contains('?') ? "&color=e6e9ef" : "?color=e6e9ef");
 		const auto image = provider.requestPixmap(id + color, &size, {32, 32}).toImage();
 		QCOMPARE(image.pixelColor(8, 8), QColor(0x444444));
