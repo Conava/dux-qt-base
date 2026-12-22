@@ -136,7 +136,7 @@ if (WAYLAND_RENDER_CONTROL)
 	wl_proto(wlp-presentation presentation-time "${WAYLAND_PROTOCOLS}/stable/presentation-time")
 	target_sources(quickshell-wayland PRIVATE rendercontrol.cpp renderthread.cpp presentation.cpp)
 	target_link_libraries(quickshell-wayland PRIVATE wlp-presentation)
-	target_link_libraries(quickshell-wayland PRIVATE quickshell-wayland-buffer Qt::QuickPrivate)
+	target_link_libraries(quickshell-wayland PRIVATE quickshell-wayland-buffer Qt::GuiPrivate Qt::QuickPrivate)
 	target_compile_definitions(quickshell-wayland-init PRIVATE QS_WAYLAND_RENDER_CONTROL)
 endif()
 

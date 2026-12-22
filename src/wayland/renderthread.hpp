@@ -12,6 +12,7 @@
 #include <qpointer.h>
 #include <qquickwindow.h>
 #include <qscreen.h>
+#include <qset.h>
 #include <qsurfaceformat.h>
 #include <qtclasshelpermacros.h>
 #include <qthread.h>
@@ -41,6 +42,11 @@ public:
 	void freeReleased();
 	// Has the driver drop the buffers it cached from those frees, once they expired there.
 	void sweepLater();
+	// Render thread, GUI thread blocked in the window's sync. Releases the font engines its text
+	// stopped using when a flush is due; returns whether it did.
+	bool syncFonts(QQuickWindow* window);
+	// Render thread, after drawing a frame whose sync released font engines.
+	void releaseFonts(QQuickWindow* window);
 
 	void invoke(const std::function<void()>& work);
 	template <typename F>
@@ -67,6 +73,15 @@ private:
 	void createParking();
 	// Render thread only.
 	void sweep();
+
+	// Render thread only.
+	[[nodiscard]] bool fontsGrown();
+	void flushFontsSoon();
+	QSet<QQuickWindow*> fontFlushes;
+	std::unique_ptr<QTimer> fontTimer;
+	std::unique_ptr<QTimer> pruneTimer;
+	qsizetype fontsSettled = 0;
+	bool fontsPruned = false;
 
 	QSurfaceFormat format;
 	QPointer<QScreen> screen;

@@ -116,7 +116,7 @@ if (NOT CMAKE_BUILD_TYPE)
 endif()
 
 set(QT_FPDEPS Gui Qml Quick QuickControls2 Widgets ShaderTools)
-set(QT_PRIVDEPS QuickPrivate)
+set(QT_PRIVDEPS GuiPrivate QuickPrivate)
 
 include(cmake/pch.cmake)
 

@@ -866,12 +866,14 @@ void WaylandRenderControl::renderFrame() {
 		if (!this->renderThread->deviceLost()) this->beginFrame();
 		frame->failed = !this->rhi->isRecordingFrame();
 		if (!frame->failed) this->sync();
+		const auto fontsFlushed = !frame->failed && this->renderThread->syncFonts(this->window());
 		frame->syncNs = timer.nsecsElapsed();
 		this->synchronized.release();
 		if (!frame->failed) {
 			this->advanceAnimators();
 			this->drawFrame(*frame);
 		}
+		if (fontsFlushed) this->renderThread->releaseFonts(this->window());
 		QMetaObject::invokeMethod(
 		    this,
 		    [this, frame, hold = qs::core::FrameAnimationDriver::holdIncubation()] {
