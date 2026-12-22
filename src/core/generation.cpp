@@ -29,14 +29,9 @@
 #include <qthreadpool.h>
 #include <qtimer.h>
 #include <qtmetamacros.h>
-#include <qtypes.h>
 
 #ifdef __GLIBC__
 #include <malloc.h>
-#endif
-
-#ifdef Q_OS_LINUX
-#include <sys/mman.h>
 #endif
 
 #include "animationdriver.hpp"
@@ -44,6 +39,7 @@
 #include "imageprovider.hpp"
 #include "incubator.hpp"
 #include "logcat.hpp"
+#include "pagedrop.hpp"
 #include "plugin.hpp"
 #include "qsintercept.hpp"
 #include "reload.hpp"
@@ -62,15 +58,6 @@ constexpr auto COLLECTION_POLL = std::chrono::milliseconds(100);
 constexpr auto COLLECTION_RETRY = std::chrono::seconds(1);
 constexpr auto MAX_COLLECTION_RETRIES = 30;
 
-#ifdef Q_OS_LINUX
-// Startup touches far more code and font pages than idle does. Files under the runtime
-// directory sit in memory either way, so dropping their mappings would free nothing.
-bool startupPages(const QByteArray& path) {
-	if (!path.startsWith('/') || path.endsWith(" (deleted)")) return false;
-	return !path.startsWith("/memfd:") && !path.startsWith("/dev/") && !path.startsWith("/run/");
-}
-#endif
-
 // Timers alone run on a plain timer; the driver only runs for animations.
 bool animating() {
 	if (auto* driver = qs::core::FrameAnimationDriver::instance()) return driver->isRunning();
@@ -81,49 +68,6 @@ bool animating() {
 void trimHeap() {
 #ifdef __GLIBC__
 	malloc_trim(0);
-#endif
-}
-
-// Unmaps clean file pages, which the page cache maps back on the next access. A mapping with
-// anonymous pages holds relocated data that only this process has, and smaps counts those
-// under Swap instead of Anonymous once they are swapped out.
-void dropStartupPages() {
-#ifdef Q_OS_LINUX
-	if (qEnvironmentVariableIsSet("QS_NO_PAGE_DROP")) return;
-
-	auto maps = QFile("/proc/self/smaps");
-	if (!maps.open(QFile::ReadOnly)) return;
-
-	quintptr start = 0;
-	quintptr end = 0;
-	auto candidate = false;
-
-	for (const auto& entry: maps.readAll().split('\n')) {
-		const auto line = entry.trimmed();
-		const auto fields = line.split(' ');
-
-		if (!line.contains(": ")) {
-			const auto range = fields.value(0).split('-');
-			const auto perms = fields.value(1);
-			start = range.value(0).toULongLong(nullptr, 16);
-			end = range.value(1).toULongLong(nullptr, 16);
-			candidate = perms.size() == 4 && perms.at(1) != 'w' && startupPages(fields.last());
-			continue;
-		}
-
-		if (!candidate) continue;
-
-		if (line.startsWith("Anonymous:")) {
-			candidate = line.split(':').value(1).trimmed() == "0 kB";
-			continue;
-		}
-
-		if (!line.startsWith("Swap:")) continue;
-		candidate = false;
-		if (line.split(':').value(1).trimmed() != "0 kB") continue;
-
-		madvise(reinterpret_cast<void*>(start), end - start, MADV_DONTNEED); // NOLINT
-	}
 #endif
 }
 
@@ -303,7 +247,7 @@ void EngineGeneration::settle() const {
 
 	this->engine->collectGarbage();
 	trimHeap();
-	QThreadPool::globalInstance()->start(&dropStartupPages);
+	QThreadPool::globalInstance()->start(&qs::core::dropStartupPages);
 }
 
 // A closed surface leaves objects only the collector frees, and their pages only trim after that.
