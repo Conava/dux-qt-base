@@ -27,6 +27,9 @@ public:
 
 	[[nodiscard]] bool isLocked() const;
 
+	// Returns true if the compositor turned down the current lock. No surfaces may be shown for it.
+	[[nodiscard]] bool isRefused() const;
+
 	static bool sessionLocked();
 	static bool isSecure();
 

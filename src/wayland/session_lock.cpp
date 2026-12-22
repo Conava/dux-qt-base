@@ -59,6 +59,7 @@ void WlSessionLock::onReload(QObject* oldInstance) {
 	}
 	// clang-format on
 
+	if (old != nullptr && this->isSecure()) emit this->secureStateChanged();
 	this->realizeLockTarget(old);
 }
 
@@ -116,6 +117,8 @@ void WlSessionLock::updateSurfaces(bool show, WlSessionLock* old) {
 			qFatal() << "Tried to show lockscreen surfaces without active lock";
 		}
 
+		if (this->manager->isRefused()) return;
+
 		for (auto* surface: this->surfaces.values()) {
 			surface->show();
 		}
@@ -129,6 +132,7 @@ void WlSessionLock::realizeLockTarget(WlSessionLock* old) {
 	}
 
 	this->realizing = true;
+	const auto requested = this->lockTarget;
 
 	[&, this]() {
 		if (this->lockTarget) {
@@ -164,6 +168,10 @@ void WlSessionLock::realizeLockTarget(WlSessionLock* old) {
 	}();
 
 	this->realizing = false;
+
+	if (requested && !this->lockTarget) {
+		QMetaObject::invokeMethod(this, &WlSessionLock::lockStateChanged, Qt::QueuedConnection);
+	}
 
 	if (this->awaitingRealization) {
 		this->awaitingRealization = false;

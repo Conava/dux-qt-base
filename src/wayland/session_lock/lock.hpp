@@ -22,6 +22,8 @@ public:
 	[[nodiscard]] bool active() const;
 	// Returns true if the compositor considers the session to be locked.
 	[[nodiscard]] bool hasCompositorLock() const;
+	// Returns true if the compositor turned the lock down and unlocked() is on its way.
+	[[nodiscard]] bool refused() const;
 	// Returns true if unlock() is waiting for the compositor to answer the lock request.
 	[[nodiscard]] bool unlockDeferred() const;
 

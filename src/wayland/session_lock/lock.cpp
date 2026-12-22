@@ -1,5 +1,6 @@
 #include "lock.hpp"
 
+#include <qobjectdefs.h>
 #include <qtmetamacros.h>
 #include <wayland-ext-session-lock-v1-client-protocol.h>
 
@@ -31,13 +32,13 @@ void QSWaylandSessionLock::unlock() {
 }
 
 void QSWaylandSessionLock::release() {
-	if (this->finished) {
-		this->destroy();
+	if (this->secure) {
+		this->unlock_and_destroy();
 		return;
 	}
 
-	if (this->secure) {
-		this->unlock_and_destroy();
+	if (this->finished) {
+		this->destroy();
 		return;
 	}
 
@@ -49,6 +50,8 @@ bool QSWaylandSessionLock::active() const { return this->isInitialized(); }
 
 bool QSWaylandSessionLock::hasCompositorLock() const { return this->secure; }
 
+bool QSWaylandSessionLock::refused() const { return this->finished && !this->secure; }
+
 bool QSWaylandSessionLock::unlockDeferred() const { return this->deferredUnlock; }
 
 void QSWaylandSessionLock::ext_session_lock_v1_locked() {
@@ -59,7 +62,8 @@ void QSWaylandSessionLock::ext_session_lock_v1_locked() {
 	}
 
 	this->secure = true;
-	emit this->compositorLocked();
+	// acquireLock can dispatch this before anything is connected.
+	QMetaObject::invokeMethod(this, &QSWaylandSessionLock::compositorLocked, Qt::QueuedConnection);
 }
 
 void QSWaylandSessionLock::ext_session_lock_v1_finished() {
@@ -69,7 +73,6 @@ void QSWaylandSessionLock::ext_session_lock_v1_finished() {
 		return;
 	}
 
-	this->secure = false;
 	this->finished = true;
-	this->unlock();
+	QMetaObject::invokeMethod(this, &QSWaylandSessionLock::unlock, Qt::QueuedConnection);
 }

@@ -54,6 +54,9 @@ bool SessionLockManager::unlock() {
 }
 
 bool SessionLockManager::isLocked() const { return this->mLock != nullptr; }
+bool SessionLockManager::isRefused() const {
+	return this->mLock != nullptr && this->mLock->refused();
+}
 bool SessionLockManager::sessionLocked() { return manager()->isLocked(); }
 bool SessionLockManager::isSecure() { return manager()->isSecure(); }
 
