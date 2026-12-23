@@ -9,6 +9,7 @@
 
 #include "../core/animationdriver.hpp"
 #include "../core/logcat.hpp"
+#include "glyphcache.hpp"
 
 namespace qs::window {
 
@@ -43,7 +44,9 @@ bool supported() {
 // Windows without a render control stay on Qt's render loop, which needs its own animation driver.
 void WindowRenderControl::setEnabled(bool enabled) {
 	ENABLED = enabled && supported();
-	if (ENABLED) qs::core::FrameAnimationDriver::install();
+	if (!ENABLED) return;
+	qs::core::FrameAnimationDriver::install();
+	installGlyphCache();
 }
 
 bool WindowRenderControl::enabled() { return ENABLED; }

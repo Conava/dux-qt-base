@@ -6,6 +6,7 @@ qt_add_library(quickshell-window STATIC
 	popupwindow.cpp
 	damage.cpp
 	curvestroke.cpp
+	glyphcache.cpp
 	rendercontrol.cpp
 )
 
