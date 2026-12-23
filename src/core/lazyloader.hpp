@@ -92,6 +92,8 @@ class LazyLoader: public Reloadable {
 	///
 	/// > [!WARNING] If you access the `item` of a loader that is currently loading,
 	/// > it will block as if you had set `active` to true immediately beforehand.
+	/// > A component that is itself still loading can't be waited for, so `item` stays
+	/// > `null` until it is ready.
 	/// >
 	/// > You can instead set @@loading and listen to @@activeChanged(s) signal to
 	/// > ensure loading happens asynchronously.
@@ -108,7 +110,8 @@ class LazyLoader: public Reloadable {
 	///
 	/// Setting this property to `true` will force the component to load to completion,
 	/// blocking the UI, and setting it to `false` will destroy the component, requiring
-	/// it to be loaded again.
+	/// it to be loaded again. If the component itself is still loading, the item is created
+	/// once it is ready instead.
 	///
 	/// See also: @@activeAsync.
 	Q_PROPERTY(bool active READ isActive WRITE setActive NOTIFY activeChanged);
@@ -154,15 +157,19 @@ signals:
 private slots:
 	void onIncubationCompleted();
 	void onIncubationFailed();
+	void onPendingComponentChanged();
 	void onComponentDestroyed();
 
 private:
 	void incubateIfReady(bool overrideReloadCheck = false);
 	void loadSource();
+	void recheckPendingComponent();
+	void abandonLoad();
 	void waitForObjectCreation();
 
 	bool targetLoading = false;
 	bool targetActive = false;
+	bool awaitingComponent = false;
 	QObject* mItem = nullptr;
 	QString mSource;
 	QQmlComponent* mComponent = nullptr;
