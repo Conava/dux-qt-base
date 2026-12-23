@@ -2,6 +2,8 @@ builddir := 'build'
 lintdir := env_var_or_default('XDG_CACHE_HOME', env_var('HOME') / '.cache') / 'dux-qt-runtime'
 # keep in sync with shell.nix
 tidyfox_rev := '9d85d7e7dea2602aa74ec3168955fee69967e92f'
+# clang rejects the shared pch for targets whose pkg-config flags add -pthread
+pch_flag := `${CXX:-c++} --version 2>/dev/null | grep -q clang && pkg-config --cflags polkit-agent-1 2>/dev/null | grep -q -- -pthread && echo -DNO_PCH=ON || true`
 
 fmt:
     find src -type f \( -name "*.cpp" -o -name "*.hpp" \) -print0 | xargs -0 clang-format -i
@@ -43,7 +45,7 @@ test-host *ARGS:
 configure target='debug' *FLAGS='':
 	cmake -GNinja -B {{builddir}} \
 		-DCMAKE_BUILD_TYPE={{ if target == "debug" { "Debug" } else { "RelWithDebInfo" } }} \
-		-DCMAKE_EXPORT_COMPILE_COMMANDS=ON {{FLAGS}}
+		-DCMAKE_EXPORT_COMPILE_COMMANDS=ON {{pch_flag}} {{FLAGS}}
 
 	ln -sf {{builddir}}/compile_commands.json compile_commands.json
 
