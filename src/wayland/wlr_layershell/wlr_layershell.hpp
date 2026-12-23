@@ -133,6 +133,7 @@ public:
 	void connectWindow() override;
 	ProxiedWindow* disownWindow(bool keepItemOwnership = false) override;
 	[[nodiscard]] bool deleteOnInvisible() const override;
+	void setVisibleDirect(bool visible) override;
 
 	void onPolished() override;
 	void trySetWidth(qint32 implicitWidth) override;

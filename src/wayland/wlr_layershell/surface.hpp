@@ -1,9 +1,10 @@
 #pragma once
 
-#include <private/qwaylandscreen_p.h>
 #include <private/qwaylandshellsurface_p.h>
 #include <private/qwaylandwindow_p.h>
 #include <qobject.h>
+#include <qpointer.h>
+#include <qscreen.h>
 #include <qsize.h>
 #include <qtclasshelpermacros.h>
 #include <qtwaylandclientexports.h>
@@ -50,10 +51,19 @@ public:
 	// Creates or reuses a bridge on the given window and returns if it compatible, otherwise nullptr.
 	static LayerSurfaceBridge* init(QWindow* window, LayerSurfaceState state);
 
+	// If the hidden window can be shown again, on the given screen or one the compositor picks if null.
+	[[nodiscard]] bool canReuse(const QScreen* screen) const;
+	// If the compositor closed the surface. The window is replaced instead of shown again.
+	[[nodiscard]] bool isClosed() const { return this->closed; }
+
 private:
 	explicit LayerSurfaceBridge(QWindow* parent): QObject(parent) {}
 
 	LayerSurface* surface = nullptr;
+	bool closed = false;
+	bool mapped = false;
+	// Null if the compositor picked the screen, or if the screen is gone.
+	QPointer<QScreen> mappedScreen;
 
 	friend class LayerSurface;
 };
@@ -85,7 +95,6 @@ private:
 
 	QWindow* qwindow();
 	qs::window::WindowRenderControl* renderControl();
-	void dropScreensExcept(QtWaylandClient::QWaylandScreen* keep);
 	void resizeToRequest(QSize previous, QSize requested);
 	void applyCompositorSize();
 	void awaitPredictionCommit();
@@ -99,8 +108,6 @@ private:
 	[[nodiscard]] WlrKeyboardFocus::Enum keyboardFocus() const;
 
 	LayerSurfaceBridge* bridge;
-	// Null when the compositor picks the output. Compared only, never dereferenced.
-	QtWaylandClient::QWaylandScreen* requestedScreen = nullptr;
 	bool configured = false;
 	QSize size;
 	QSize compositorSize;

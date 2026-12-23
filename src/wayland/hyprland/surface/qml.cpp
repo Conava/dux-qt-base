@@ -163,7 +163,9 @@ void HyprlandWindow::onWindowVisibleChanged() {
 	if (window == this->mWaylandWindow) return;
 
 	if (this->mWaylandWindow) {
+		// Replaced, but not deleted yet.
 		QObject::disconnect(this->mWaylandWindow, nullptr, this, nullptr);
+		this->onWaylandSurfaceDestroyed();
 	}
 
 	this->mWaylandWindow = window;

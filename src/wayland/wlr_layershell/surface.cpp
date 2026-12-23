@@ -81,11 +81,6 @@ toWaylandKeyboardFocus(const WlrKeyboardFocus::Enum& focus) noexcept {
 	return requested > 0 && previous == current ? requested : current;
 }
 
-// Only for access to the protected list of entered outputs.
-struct SurfaceScreens: QtWaylandClient::QWaylandSurface {
-	using QtWaylandClient::QWaylandSurface::m_screens;
-};
-
 } // namespace
 
 void LayerSurfaceBridge::commitState() {
@@ -155,6 +150,19 @@ LayerSurfaceBridge* LayerSurfaceBridge::init(QWindow* window, LayerSurfaceState 
 	return bridge;
 }
 
+bool LayerSurfaceBridge::canReuse(const QScreen* screen) const {
+#if QT_VERSION < QT_VERSION_CHECK(6, 9, 0)
+	// Hiding the window destroys its wl_surface.
+	return true;
+#else
+	// Hyprland sends no wl_surface.leave when a layer surface unmaps, and no second enter for an
+	// output it never left. Qt would report an old screen for a wl_surface that visits several.
+	static const auto hyprland = qEnvironmentVariableIsSet("HYPRLAND_INSTANCE_SIGNATURE");
+	if (!hyprland || !this->mapped) return true;
+	return screen != nullptr && screen == this->mappedScreen;
+#endif
+}
+
 void LayerSurface::requestXdgActivationToken(quint32 serial) {
 	activation::requestXdgActivationToken(this->window(), serial);
 }
@@ -168,6 +176,9 @@ LayerSurface::LayerSurface(LayerShellIntegration* shell, QtWaylandClient::QWayla
 	if (this->bridge == nullptr) qFatal() << "LayerSurface created with null bridge";
 	const auto& s = this->bridge->state;
 
+	this->bridge->mapped = true;
+	this->bridge->mappedScreen = nullptr;
+
 	wl_output* output = nullptr; // NOLINT (include)
 	if (!s.compositorPickesScreen) {
 		auto* waylandScreen =
@@ -175,7 +186,7 @@ LayerSurface::LayerSurface(LayerShellIntegration* shell, QtWaylandClient::QWayla
 
 		if (waylandScreen != nullptr && !waylandScreen->isPlaceholder() && waylandScreen->output()) {
 			output = waylandScreen->output();
-			this->requestedScreen = waylandScreen;
+			this->bridge->mappedScreen = qwindow->screen();
 		} else {
 			qWarning()
 			    << "Layershell screen does not correspond to a real screen. Letting the compositor pick.";
@@ -223,7 +234,6 @@ LayerSurface::~LayerSurface() {
 
 	// NOLINTNEXTLINE(misc-include-cleaner)
 	if (this->predictionSync) wl_callback_destroy(this->predictionSync);
-	this->dropScreensExcept(nullptr);
 	this->destroy();
 }
 
@@ -233,8 +243,6 @@ void LayerSurface::zwlr_layer_surface_v1_configure(quint32 serial, quint32 width
 	this->compositorSize = QSize(static_cast<qint32>(width), static_cast<qint32>(height));
 	if (!this->configured) {
 		this->configured = true;
-		// An enter sent before the old role was destroyed can arrive after it.
-		this->dropScreensExcept(this->requestedScreen);
 		this->size = this->compositorSize;
 		this->window()->resizeFromApplyConfigure(this->size);
 #if QT_VERSION < QT_VERSION_CHECK(6, 9, 0)
@@ -249,19 +257,6 @@ void LayerSurface::zwlr_layer_surface_v1_configure(quint32 serial, quint32 width
 	this->applyCompositorSize();
 }
 
-// Hyprland sends no wl_surface.leave when a layer surface unmaps, so a reused wl_surface still
-// lists its old output, and Qt reports the oldest listed one as the window's screen.
-void LayerSurface::dropScreensExcept(QtWaylandClient::QWaylandScreen* keep) {
-	static const auto hyprland = qEnvironmentVariableIsSet("HYPRLAND_INSTANCE_SIGNATURE");
-	if (!hyprland || !this->requestedScreen) return;
-
-	auto* surface = this->window()->waylandSurface();
-	if (!surface) return;
-
-	auto& screens = surface->*(&SurfaceScreens::m_screens);
-	screens.removeIf([keep](auto* screen) { return screen != keep; });
-}
-
 void LayerSurface::applyCompositorSize() {
 	if (this->size == this->compositorSize) return;
 
@@ -269,9 +264,12 @@ void LayerSurface::applyCompositorSize() {
 	this->window()->applyConfigureWhenPossible();
 }
 
-// QWindow::close() destroys the platform window, and the layer shell integration is only set on
-// the first one. A reused window would then map as an xdg_toplevel.
-void LayerSurface::zwlr_layer_surface_v1_closed() { this->qwindow()->setVisible(false); }
+// Not QWindow::close(), which destroys the platform window but keeps the QWindow. Showing that again
+// maps an xdg_toplevel, as the layer shell integration is only set on the first platform window.
+void LayerSurface::zwlr_layer_surface_v1_closed() {
+	this->bridge->closed = true;
+	this->qwindow()->setVisible(false); // deletes this
+}
 
 bool LayerSurface::isExposed() const { return this->configured; }
 

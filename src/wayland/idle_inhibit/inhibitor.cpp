@@ -69,13 +69,29 @@ void IdleInhibitor::onWindowDestroyed() {
 }
 
 void IdleInhibitor::onWindowVisibilityChanged() {
-	if (!this->proxyWindow->isVisibleDirect()) return;
+	// The compositor drops the inhibitor with the surface's role, but the wl_surface can be reused.
+	if (!this->proxyWindow->isVisibleDirect()) {
+		this->onWaylandSurfaceDestroyed();
+		return;
+	}
 
 	auto* window = this->proxyWindow->backingWindow();
 	if (!window->handle()) window->create();
 
 	auto* waylandWindow = dynamic_cast<QWaylandWindow*>(window->handle());
-	if (waylandWindow == this->mWaylandWindow) return;
+	if (waylandWindow == this->mWaylandWindow) {
+		if (!this->inhibitor && waylandWindow && waylandWindow->surface()) {
+			this->onWaylandSurfaceCreated();
+		}
+		return;
+	}
+
+	if (this->mWaylandWindow) {
+		// Replaced, but not deleted yet.
+		QObject::disconnect(this->mWaylandWindow, nullptr, this, nullptr);
+		this->onWaylandSurfaceDestroyed();
+	}
+
 	this->mWaylandWindow = waylandWindow;
 
 	QObject::connect(

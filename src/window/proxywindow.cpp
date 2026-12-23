@@ -451,9 +451,16 @@ void ProxyWindowBase::setScreen(QuickshellScreenInfo* screen) {
 			emit this->screenChanged();
 		} else if (qscreen) {
 			const auto reshow = this->isVisibleDirect();
-			if (reshow) this->setVisibleDirect(false);
+			if (reshow) {
+				// Otherwise onVisibleChanged() takes this for the window being closed.
+				this->mVisible = false;
+				this->setVisibleDirect(false);
+			}
 			if (this->window != nullptr) this->window->setScreen(qscreen);
-			if (reshow) this->setVisibleDirect(true);
+			if (reshow) {
+				this->mVisible = true;
+				this->setVisibleDirect(true);
+			}
 		}
 	}
 

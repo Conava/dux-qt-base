@@ -109,7 +109,22 @@ void WlrLayershell::connectBridge(LayerSurfaceBridge* bridge) {
 void WlrLayershell::onBridgeDestroyed() { this->bridge = nullptr; }
 
 // The stock render loop can attach a buffer to a reused surface before its role is configured.
-bool WlrLayershell::deleteOnInvisible() const { return !qs::window::WindowRenderControl::enabled(); }
+bool WlrLayershell::deleteOnInvisible() const {
+	if (!qs::window::WindowRenderControl::enabled()) return true;
+	// Everything attached to the surface, such as keyboard focus or an idle inhibitor, goes with it.
+	return this->bridge && this->bridge->isClosed();
+}
+
+void WlrLayershell::setVisibleDirect(bool visible) {
+	if (visible && this->bridge && this->window && !this->window->isVisible()) {
+		const auto* target = this->mScreen ? this->mScreen : this->window->screen();
+		if (!this->bridge->canReuse(this->compositorPicksScreen ? nullptr : target)) {
+			this->deleteWindow();
+		}
+	}
+
+	this->ProxyWindowBase::setVisibleDirect(visible);
+}
 
 void WlrLayershell::polishItems() {
 	this->ProxyWindowBase::polishItems();

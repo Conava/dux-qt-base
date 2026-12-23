@@ -94,6 +94,13 @@ void ShortcutInhibitor::onWindowVisibilityChanged() {
 		return;
 	}
 	if (waylandWindow == this->mWaylandWindow) return;
+
+	if (this->mWaylandWindow) {
+		// Replaced, but not deleted yet.
+		QObject::disconnect(this->mWaylandWindow, nullptr, this, nullptr);
+		this->onWaylandSurfaceDestroyed();
+	}
+
 	this->mWaylandWindow = waylandWindow;
 	this->bWindow = window;
 

@@ -93,6 +93,10 @@ class PendingRegion: public QObject {
 	// clang-format on
 
 	/// Pixels to grow the finished region by on all sides, @@regions included. Defaults to 0.
+	/// Negative values count as 0.
+	///
+	/// Areas cut out by @@regions shrink by the margin. A region that is itself cut out of its
+	/// parent cuts out more.
 	///
 	/// For blur, this needs a compositor that masks blur by surface alpha (Hyprland's
 	/// `ignore_alpha` layer rule), or blur shows outside the shape.
@@ -201,6 +205,8 @@ private:
 	static void regionsRemoveLast(QQmlListProperty<PendingRegion>* prop);
 	static void
 	regionsReplace(QQmlListProperty<PendingRegion>* prop, qsizetype i, PendingRegion* region);
+
+	void connectChild(PendingRegion* child);
 
 	enum CornerOverride : quint8 {
 		TopLeft = 0b1,

@@ -609,9 +609,10 @@ bool FileView::setData(const QByteArray& data) {
 		return false;
 	this->writeData = data;
 
+	auto view = QPointer(this);
 	if (this->bBlockWrites) this->saveSync();
 	else this->saveAsync();
-	return !this->targetPath.isEmpty();
+	return view && !this->targetPath.isEmpty();
 }
 
 bool FileView::setText(const QString& text) {
@@ -619,9 +620,10 @@ bool FileView::setText(const QString& text) {
 		return false;
 	this->writeData = text;
 
+	auto view = QPointer(this);
 	if (this->bBlockWrites) this->saveSync();
 	else this->saveAsync();
-	return !this->targetPath.isEmpty();
+	return view && !this->targetPath.isEmpty();
 }
 
 void FileView::emitDataChanged() {

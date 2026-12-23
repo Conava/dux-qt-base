@@ -129,6 +129,10 @@ class LazyLoader: public Reloadable {
 	QML_ELEMENT;
 
 public:
+	LazyLoader() = default;
+	~LazyLoader() override;
+	Q_DISABLE_COPY_MOVE(LazyLoader);
+
 	void onReload(QObject* oldInstance) override;
 
 	[[nodiscard]] bool isActive() const;
@@ -157,19 +161,23 @@ signals:
 private slots:
 	void onIncubationCompleted();
 	void onIncubationFailed();
-	void onPendingComponentChanged();
+	void onPendingLoadChanged();
 	void onComponentDestroyed();
 
 private:
 	void incubateIfReady(bool overrideReloadCheck = false);
 	void loadSource();
-	void recheckPendingComponent();
+	void dropSourceComponent();
+	void recheckPendingLoad();
+	void restartLoad();
+	void dropIncubator();
 	void abandonLoad();
-	void waitForObjectCreation();
+	void abandonPendingLoad();
 
 	bool targetLoading = false;
 	bool targetActive = false;
-	bool awaitingComponent = false;
+	// The load was announced, but its item is not being created yet.
+	bool loadPending = false;
 	QObject* mItem = nullptr;
 	QString mSource;
 	QQmlComponent* mComponent = nullptr;

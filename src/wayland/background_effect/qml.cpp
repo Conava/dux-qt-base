@@ -123,7 +123,7 @@ void BackgroundEffect::onWindowPolished() {
 }
 
 bool BackgroundEffect::eventFilter(QObject* object, QEvent* event) {
-	if (event->type() == QEvent::PlatformSurface) {
+	if (object == this->mWindow && event->type() == QEvent::PlatformSurface) {
 		auto* surfaceEvent = dynamic_cast<QPlatformSurfaceEvent*>(event);
 		if (surfaceEvent->surfaceEventType() == QPlatformSurfaceEvent::SurfaceAboutToBeDestroyed) {
 			this->surface = nullptr;
@@ -159,7 +159,9 @@ void BackgroundEffect::onWindowVisibleChanged() {
 	if (window == this->mWaylandWindow) return;
 
 	if (this->mWaylandWindow) {
+		// Replaced, but not deleted yet.
 		QObject::disconnect(this->mWaylandWindow, nullptr, this, nullptr);
+		this->onWaylandSurfaceDestroyed();
 	}
 
 	this->mWaylandWindow = window;
