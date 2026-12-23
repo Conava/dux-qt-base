@@ -56,7 +56,7 @@ void LazyLoader::setItem(QObject* item) {
 	emit this->activeChanged();
 }
 
-bool LazyLoader::isLoading() const { return this->incubator != nullptr; }
+bool LazyLoader::isLoading() const { return this->incubator != nullptr || this->awaitingComponent; }
 
 void LazyLoader::setLoading(bool loading) {
 	if (loading == this->targetLoading || this->isActive()) return;
@@ -70,6 +70,8 @@ void LazyLoader::setLoading(bool loading) {
 	} else if (this->incubator != nullptr) {
 		delete this->incubator;
 		this->incubator = nullptr;
+	} else if (this->awaitingComponent && !this->targetActive) {
+		this->abandonLoad();
 	}
 }
 
@@ -80,13 +82,15 @@ void LazyLoader::setActive(bool active) {
 	this->targetActive = active;
 
 	if (active) {
-		if (this->isLoading()) {
+		if (this->incubator != nullptr) {
 			this->incubator->forceCompletion();
 		} else if (!this->isActive()) {
 			this->incubateIfReady();
 		}
 	} else if (this->isActive()) {
 		this->setItem(nullptr);
+	} else if (this->awaitingComponent) {
+		this->abandonLoad();
 	}
 }
 
@@ -104,6 +108,7 @@ void LazyLoader::setComponent(QQmlComponent* component) {
 	if (this->cleanupComponent) this->setSource(nullptr);
 	if (component == this->mComponent) return;
 	this->cleanupComponent = false;
+	this->recheckPendingComponent();
 
 	if (this->mComponent != nullptr) {
 		QObject::disconnect(this->mComponent, nullptr, this, nullptr);
@@ -125,6 +130,7 @@ void LazyLoader::setComponent(QQmlComponent* component) {
 
 void LazyLoader::onComponentDestroyed() {
 	this->mComponent = nullptr;
+	this->recheckPendingComponent();
 	// todo: figure out what happens to the incubator
 }
 
@@ -134,6 +140,7 @@ void LazyLoader::setSource(QString source) {
 	if (!this->cleanupComponent) this->setComponent(nullptr);
 	if (source == this->mSource) return;
 	this->cleanupComponent = true;
+	this->recheckPendingComponent();
 
 	this->mSource = std::move(source);
 	delete this->mComponent;
@@ -147,18 +154,10 @@ void LazyLoader::loadSource() {
 	if (this->mComponent != nullptr || !this->cleanupComponent || this->mSource.isEmpty()) return;
 
 	auto* context = QQmlEngine::contextForObject(this);
-	auto* component = new QQmlComponent(
+	this->mComponent = new QQmlComponent(
 	    context == nullptr ? nullptr : context->engine(),
 	    context == nullptr ? this->mSource : context->resolvedUrl(this->mSource)
 	);
-
-	if (component->isError()) {
-		qWarning() << component->errorString().toStdString().c_str();
-		delete component;
-		return;
-	}
-
-	this->mComponent = component;
 }
 
 void LazyLoader::incubateIfReady(bool overrideReloadCheck) {
@@ -169,7 +168,42 @@ void LazyLoader::incubateIfReady(bool overrideReloadCheck) {
 	}
 
 	this->loadSource();
-	if (this->mComponent == nullptr) return;
+
+	if (this->mComponent == nullptr) {
+		if (this->awaitingComponent) this->abandonLoad();
+		return;
+	}
+
+	// create() does nothing on a component that is still loading, and never reports it.
+	if (this->mComponent->isLoading()) {
+		QObject::connect(
+		    this->mComponent,
+		    &QQmlComponent::statusChanged,
+		    this,
+		    &LazyLoader::onPendingComponentChanged,
+		    Qt::UniqueConnection
+		);
+
+		if (!this->awaitingComponent) {
+			this->awaitingComponent = true;
+			emit this->loadingChanged();
+		}
+
+		return;
+	}
+
+	if (!this->mComponent->isReady()) {
+		qWarning() << this->mComponent->errorString().toStdString().c_str();
+
+		// Drop our own component so the next attempt loads the source again.
+		if (this->cleanupComponent) {
+			this->mComponent->deleteLater();
+			this->mComponent = nullptr;
+		}
+
+		this->abandonLoad();
+		return;
+	}
 
 	this->incubator = new QsQmlIncubator(
 	    this->targetActive ? QQmlIncubator::Synchronous : QQmlIncubator::Asynchronous,
@@ -181,7 +215,8 @@ void LazyLoader::incubateIfReady(bool overrideReloadCheck) {
 	QObject::connect(this->incubator, &QsQmlIncubator::failed, this, &LazyLoader::onIncubationFailed);
 	// clang-format on
 
-	emit this->loadingChanged();
+	// Waiting for the component was already announced as loading.
+	if (!std::exchange(this->awaitingComponent, false)) emit this->loadingChanged();
 
 	this->mComponent->create(*this->incubator, QQmlEngine::contextForObject(this->mComponent));
 }
@@ -203,7 +238,31 @@ void LazyLoader::onIncubationFailed() {
 		qWarning() << error;
 	}
 
-	delete this->incubator;
+	this->abandonLoad();
+}
+
+void LazyLoader::onPendingComponentChanged() {
+	if (this->awaitingComponent) this->incubateIfReady();
+}
+
+// Queued, as source and component setters pass through empty states.
+void LazyLoader::recheckPendingComponent() {
+	if (!this->awaitingComponent) return;
+	QMetaObject::invokeMethod(this, &LazyLoader::onPendingComponentChanged, Qt::QueuedConnection);
+}
+
+// Ends a load that has no item to show, so that a later request starts over.
+void LazyLoader::abandonLoad() {
+	const auto wasLoading = this->isLoading();
+
+	if (this->incubator != nullptr) {
+		// May be called from the incubator's own status callback.
+		this->incubator->deleteLater();
+		this->incubator = nullptr;
+	}
+
+	this->awaitingComponent = false;
 	this->targetLoading = false;
-	emit this->loadingChanged();
+
+	if (wasLoading) emit this->loadingChanged();
 }
