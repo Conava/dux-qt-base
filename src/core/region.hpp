@@ -92,6 +92,12 @@ class PendingRegion: public QObject {
 	Q_PROPERTY(qreal bottomRightRadius READ bottomRightRadius WRITE setBottomRightRadius RESET resetBottomRightRadius NOTIFY bottomRightRadiusChanged);
 	// clang-format on
 
+	/// Pixels to grow the finished region by on all sides, @@regions included. Defaults to 0.
+	///
+	/// For blur, this needs a compositor that masks blur by surface alpha (Hyprland's
+	/// `ignore_alpha` layer rule), or blur shows outside the shape.
+	Q_PROPERTY(qint32 margin READ margin WRITE setMargin NOTIFY marginChanged);
+
 	/// Regions to apply on top of this region.
 	///
 	/// Regions can be nested to create a more complex region.
@@ -146,6 +152,9 @@ public:
 	void setBottomRightRadius(qreal radius);
 	void resetBottomRightRadius();
 
+	[[nodiscard]] qint32 margin() const;
+	void setMargin(qint32 margin);
+
 	QQmlListProperty<PendingRegion> regions();
 
 	[[nodiscard]] bool empty() const;
@@ -169,6 +178,7 @@ signals:
 	void topRightRadiusChanged();
 	void bottomLeftRadiusChanged();
 	void bottomRightRadiusChanged();
+	void marginChanged();
 	void childrenChanged();
 
 	/// Triggered when the region's geometry changes.
@@ -211,6 +221,7 @@ private:
 	qreal mBottomLeftRadius = 0;
 	qreal mBottomRightRadius = 0;
 	quint8 mCornerOverrides = 0;
+	qint32 mMargin = 0;
 
 	QList<PendingRegion*> mRegions;
 };

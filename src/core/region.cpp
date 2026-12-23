@@ -118,6 +118,22 @@ void normalizeRadii(double& tl, double& tr, double& bl, double& br, double w, do
 	br *= std::min(bottomScale, rightScale);
 }
 
+QRegion grown(const QRegion& region, qint32 margin) {
+	if (margin == 0) return region;
+
+	// Doubling shifts need far fewer unions than growing each rect on its own.
+	auto result = region.translated(-margin, -margin);
+	for (qint32 left = margin * 2, shift = 1; left > 0;) {
+		auto step = std::min(shift, left);
+		result += result.translated(step, 0);
+		result += result.translated(0, step);
+		left -= step;
+		shift += step;
+	}
+
+	return result;
+}
+
 } // namespace
 
 PendingRegion::PendingRegion(QObject* parent): QObject(parent) {
@@ -133,6 +149,7 @@ PendingRegion::PendingRegion(QObject* parent): QObject(parent) {
 	QObject::connect(this, &PendingRegion::topRightRadiusChanged, this, &PendingRegion::changed);
 	QObject::connect(this, &PendingRegion::bottomLeftRadiusChanged, this, &PendingRegion::changed);
 	QObject::connect(this, &PendingRegion::bottomRightRadiusChanged, this, &PendingRegion::changed);
+	QObject::connect(this, &PendingRegion::marginChanged, this, &PendingRegion::changed);
 	QObject::connect(this, &PendingRegion::childrenChanged, this, &PendingRegion::changed);
 }
 
@@ -231,6 +248,15 @@ void PendingRegion::setBottomRightRadius(qreal radius) {
 void PendingRegion::resetBottomRightRadius() {
 	this->mCornerOverrides &= ~BottomRight;
 	emit this->bottomRightRadiusChanged();
+}
+
+qint32 PendingRegion::margin() const { return this->mMargin; }
+
+void PendingRegion::setMargin(qint32 margin) {
+	margin = std::max(margin, 0);
+	if (margin == this->mMargin) return;
+	this->mMargin = margin;
+	emit this->marginChanged();
 }
 
 QQmlListProperty<PendingRegion> PendingRegion::regions() {
@@ -340,7 +366,7 @@ QRegion PendingRegion::build(Bound bound) const {
 		region = childRegion->applyTo(region);
 	}
 
-	return region;
+	return grown(region, this->mMargin);
 }
 
 QRegion PendingRegion::buildBounded(Bound bound) const {
@@ -384,7 +410,7 @@ QRegion PendingRegion::buildBounded(Bound bound) const {
 		region = childRegion->applyTo(region, bound);
 	}
 
-	return region;
+	return grown(region, this->mMargin);
 }
 
 QRegion PendingRegion::applyTo(QRegion& region, Bound bound) const {
