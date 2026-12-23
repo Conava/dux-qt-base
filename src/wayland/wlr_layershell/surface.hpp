@@ -1,5 +1,6 @@
 #pragma once
 
+#include <private/qwaylandscreen_p.h>
 #include <private/qwaylandshellsurface_p.h>
 #include <private/qwaylandwindow_p.h>
 #include <qobject.h>
@@ -84,6 +85,7 @@ private:
 
 	QWindow* qwindow();
 	qs::window::WindowRenderControl* renderControl();
+	void dropScreensExcept(QtWaylandClient::QWaylandScreen* keep);
 	void resizeToRequest(QSize previous, QSize requested);
 	void applyCompositorSize();
 	void awaitPredictionCommit();
@@ -97,6 +99,8 @@ private:
 	[[nodiscard]] WlrKeyboardFocus::Enum keyboardFocus() const;
 
 	LayerSurfaceBridge* bridge;
+	// Null when the compositor picks the output. Compared only, never dereferenced.
+	QtWaylandClient::QWaylandScreen* requestedScreen = nullptr;
 	bool configured = false;
 	QSize size;
 	QSize compositorSize;
