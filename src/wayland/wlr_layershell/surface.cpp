@@ -269,7 +269,9 @@ void LayerSurface::applyCompositorSize() {
 	this->window()->applyConfigureWhenPossible();
 }
 
-void LayerSurface::zwlr_layer_surface_v1_closed() { this->window()->window()->close(); }
+// QWindow::close() destroys the platform window, and the layer shell integration is only set on
+// the first one. A reused window would then map as an xdg_toplevel.
+void LayerSurface::zwlr_layer_surface_v1_closed() { this->qwindow()->setVisible(false); }
 
 bool LayerSurface::isExposed() const { return this->configured; }
 
