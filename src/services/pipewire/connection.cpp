@@ -23,11 +23,8 @@ PwConnection::PwConnection(QObject* parent): QObject(parent) {
 
 	QObject::connect(&this->core, &PwCore::fatalError, this, &PwConnection::queueFatalError);
 
-	if (!this->tryConnect(false)
-	    && qEnvironmentVariableIntValue("QS_PIPEWIRE_IMMEDIATE_RECONNECT") == 1)
-	{
-		this->beginReconnect();
-	}
+	// The session can start before pipewire's socket exists, or while it is being restarted.
+	if (!this->tryConnect(false)) this->beginReconnect();
 }
 
 QString PwConnection::resolveRuntimeDir() {
